@@ -6,7 +6,6 @@ plugins {
 }
 
 group = "io.github.awskotlin"
-version = "0.1.0-SNAPSHOT"
 
 base { archivesName.set("awskotlin-secrets-manager-spring-boot-starter") }
 

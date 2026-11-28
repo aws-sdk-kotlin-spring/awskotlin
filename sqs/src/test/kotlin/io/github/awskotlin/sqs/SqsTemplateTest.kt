@@ -3,6 +3,8 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.ChangeMessageVisibilityRequest
 import aws.sdk.kotlin.services.sqs.model.ChangeMessageVisibilityResponse
+import aws.sdk.kotlin.services.sqs.model.CreateQueueRequest
+import aws.sdk.kotlin.services.sqs.model.CreateQueueResponse
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageRequest
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlRequest
@@ -11,6 +13,7 @@ import aws.sdk.kotlin.services.sqs.model.Message
 import aws.sdk.kotlin.services.sqs.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.MessageSystemAttributeName
+import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
 import aws.sdk.kotlin.services.sqs.model.ReceiveMessageRequest
@@ -73,7 +76,7 @@ class SqsTemplateTest {
         val response = SendMessageResponse { messageId = "sent-1" }
         coEvery { client.sendMessage(capture(request)) } returns response
 
-        val result = template.destination(queueName).send(Order("o-1", 2))
+        val result = template.queue(queueName).send(Order("o-1", 2))
 
         result shouldBe response
         queueRequest.captured.queueName shouldBe queueName
@@ -88,7 +91,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.destination(queueName).send("plain text")
+        template.queue(queueName).send("plain text")
 
         request.captured.messageBody shouldBe "plain text"
     }
@@ -98,7 +101,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.destination(queueUrl).send("hello")
+        template.queue(queueUrl).send("hello")
 
         request.captured.queueUrl shouldBe queueUrl
         coVerify(exactly = 0) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
@@ -110,20 +113,47 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.destination(queueName).send("hello", delay = 5.seconds)
+        template.queue(queueName).send("hello") { delay = 5.seconds }
 
         request.captured.delaySeconds shouldBe 5
     }
 
     @Test
+    fun `send sets message group, deduplication id and attributes`() = runTest {
+        stubQueueUrl()
+        val request = slot<SendMessageRequest>()
+        coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
+        val attributes = mapOf(
+            "trace" to MessageAttributeValue {
+                dataType = "String";
+                stringValue = "t-1"
+            }
+        )
+
+        template.queue(queueName).send("hello") {
+            messageGroupId = "g-1"
+            messageDeduplicationId = "d-1"
+            messageAttributes = attributes
+        }
+
+        request.captured.messageGroupId shouldBe "g-1"
+        request.captured.messageDeduplicationId shouldBe "d-1"
+        request.captured.messageAttributes shouldBe attributes
+    }
+
+    @Test
     fun `send rejects negative delay without SDK send call`() = runTest {
-        shouldThrow<SqsOperationException> { template.destination(queueName).send("hello", delay = (-1).seconds) }
+        shouldThrow<SqsOperationException> {
+            template.queue(queueName).send("hello") { delay = (-1).seconds }
+        }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }
 
     @Test
     fun `send rejects delay above 900 seconds without SDK send call`() = runTest {
-        shouldThrow<SqsOperationException> { template.destination(queueName).send("hello", delay = 901.seconds) }
+        shouldThrow<SqsOperationException> {
+            template.queue(queueName).send("hello") { delay = 901.seconds }
+        }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }
 
@@ -133,7 +163,7 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.sendMessage(any<SendMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsQueueNotFoundException> { template.destination(queueName).send("hello") }
+        val thrown = shouldThrow<SqsQueueNotFoundException> { template.queue(queueName).send("hello") }
         thrown.cause shouldBe failure
     }
 
@@ -143,7 +173,7 @@ class SqsTemplateTest {
         val request = slot<ReceiveMessageRequest>()
         coEvery { client.receiveMessage(capture(request)) } returns ReceiveMessageResponse { messages = emptyList() }
 
-        template.destination(queueName).receive(String::class.java).shouldBeNull()
+        template.queue(queueName).receive(String::class.java).singleOrNull().shouldBeNull()
 
         request.captured.queueUrl shouldBe queueUrl
         request.captured.maxNumberOfMessages shouldBe 1
@@ -163,7 +193,7 @@ class SqsTemplateTest {
         val deleteResponse = DeleteMessageResponse { }
         coEvery { client.deleteMessage(capture(deleteRequest)) } returns deleteResponse
 
-        val result = template.destination(queueName).receive(Order::class.java)
+        val result = template.queue(queueName).receive(Order::class.java).singleOrNull()
 
         result shouldBe SqsMessage(
             payload = Order("o-1", 2),
@@ -183,8 +213,9 @@ class SqsTemplateTest {
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(sdkMessage(orderJson)) }
 
-        val result = template.destination(queueName)
-            .receive(Order::class.java, acknowledgement = SqsAcknowledgementMode.MANUAL)
+        val result = template.queue(queueName).receive(Order::class.java) {
+            acknowledgement = SqsAcknowledgementMode.MANUAL
+        }.singleOrNull()
 
         result!!.payload shouldBe Order("o-1", 2)
         coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
@@ -196,8 +227,93 @@ class SqsTemplateTest {
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(sdkMessage("{not json")) }
 
-        shouldThrow<SqsMessageConversionException> { template.destination(queueName).receive(Order::class.java) }
+        shouldThrow<SqsMessageConversionException> {
+            template.queue(queueName).receive(Order::class.java).singleOrNull()
+        }
         coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
+    }
+
+    @Test
+    fun `single throws NoSuchElementException for empty response`() = runTest {
+        stubQueueUrl()
+        coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
+            ReceiveMessageResponse { messages = emptyList() }
+
+        shouldThrow<NoSuchElementException> {
+            template.queue(queueName).receive(String::class.java).single()
+        }
+        coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
+    }
+
+    @Test
+    fun `list converts all messages and deletes each in AUTO`() = runTest {
+        stubQueueUrl()
+        val secondJson = """{"id":"o-2","quantity":3}"""
+        val first = Message {
+            messageId = "m-1";
+            receiptHandle = "rh-1";
+            body = orderJson
+        }
+        val second = Message {
+            messageId = "m-2";
+            receiptHandle = "rh-2";
+            body = secondJson
+        }
+        coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
+            ReceiveMessageResponse { messages = listOf(first, second) }
+        val deleteRequests = mutableListOf<DeleteMessageRequest>()
+        coEvery { client.deleteMessage(capture(deleteRequests)) } returns DeleteMessageResponse { }
+
+        val result = template.queue(queueName).receive(Order::class.java).list()
+
+        result.map { it.payload } shouldBe listOf(Order("o-1", 2), Order("o-2", 3))
+        result.map { it.messageId } shouldBe listOf("m-1", "m-2")
+        deleteRequests.map { it.receiptHandle } shouldBe listOf("rh-1", "rh-2")
+        deleteRequests.forEach { it.queueUrl shouldBe queueUrl }
+    }
+
+    @Test
+    fun `list conversion failure deletes no message`() = runTest {
+        stubQueueUrl()
+        val valid = Message {
+            messageId = "m-1";
+            receiptHandle = "rh-1";
+            body = orderJson
+        }
+        val invalid = Message {
+            messageId = "m-2";
+            receiptHandle = "rh-2";
+            body = "{not json"
+        }
+        coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
+            ReceiveMessageResponse { messages = listOf(valid, invalid) }
+
+        shouldThrow<SqsMessageConversionException> {
+            template.queue(queueName).receive(Order::class.java).list()
+        }
+        coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
+    }
+
+    @Test
+    fun `list sets maxNumberOfMessages from maxMessages`() = runTest {
+        stubQueueUrl()
+        val request = slot<ReceiveMessageRequest>()
+        coEvery { client.receiveMessage(capture(request)) } returns ReceiveMessageResponse { messages = emptyList() }
+
+        template.queue(queueName).receive(String::class.java) { maxMessages = 5 }.list()
+
+        request.captured.maxNumberOfMessages shouldBe 5
+    }
+
+    @Test
+    fun `receive sets visibilityTimeout on request`() = runTest {
+        stubQueueUrl()
+        val request = slot<ReceiveMessageRequest>()
+        coEvery { client.receiveMessage(capture(request)) } returns ReceiveMessageResponse { }
+
+        template.queue(queueName).receive(String::class.java) { visibilityTimeout = 30.seconds }.singleOrNull()
+
+        request.captured.visibilityTimeout shouldBe 30
     }
 
     @Test
@@ -206,7 +322,7 @@ class SqsTemplateTest {
         val request = slot<ReceiveMessageRequest>()
         coEvery { client.receiveMessage(capture(request)) } returns ReceiveMessageResponse { }
 
-        template.destination(queueName).receive(String::class.java, timeout = 60.seconds)
+        template.queue(queueName).receive(String::class.java) { timeout = 60.seconds }.singleOrNull()
 
         request.captured.waitTimeSeconds shouldBe 20
     }
@@ -214,7 +330,7 @@ class SqsTemplateTest {
     @Test
     fun `receive rejects negative timeout without SDK receive call`() = runTest {
         shouldThrow<SqsOperationException> {
-            template.destination(queueName).receive(String::class.java, timeout = (-1).seconds)
+            template.queue(queueName).receive(String::class.java) { timeout = (-1).seconds }.singleOrNull()
         }
         coVerify(exactly = 0) { client.receiveMessage(any<ReceiveMessageRequest>()) }
     }
@@ -227,7 +343,9 @@ class SqsTemplateTest {
         val failure = SqsException("delete denied")
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsOperationException> { template.destination(queueName).receive(String::class.java) }
+        val thrown = shouldThrow<SqsOperationException> {
+            template.queue(queueName).receive(String::class.java).singleOrNull()
+        }
         thrown.cause shouldBe failure
     }
 
@@ -237,7 +355,9 @@ class SqsTemplateTest {
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(sdkMessage(orderJson)) }
 
-        val result = template.destination(queueName).receive<Order>(acknowledgement = SqsAcknowledgementMode.MANUAL)
+        val result = template.queue(queueName).receive<Order> {
+            acknowledgement = SqsAcknowledgementMode.MANUAL
+        }.singleOrNull()
 
         result!!.payload shouldBe Order("o-1", 2)
         coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
@@ -249,8 +369,9 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } throws failure
 
-        val thrown =
-            shouldThrow<SqsQueueNotFoundException> { template.destination(queueName).receive(String::class.java) }
+        val thrown = shouldThrow<SqsQueueNotFoundException> {
+            template.queue(queueName).receive(String::class.java).singleOrNull()
+        }
         thrown.cause shouldBe failure
     }
 
@@ -261,7 +382,7 @@ class SqsTemplateTest {
         val response = DeleteMessageResponse { }
         coEvery { client.deleteMessage(capture(request)) } returns response
 
-        val result = template.destination(queueName).acknowledge(receivedMessage())
+        val result = template.queue(queueName).acknowledge(receivedMessage())
 
         result shouldBe response
         request.captured.queueUrl shouldBe queueUrl
@@ -275,7 +396,7 @@ class SqsTemplateTest {
         val response = ChangeMessageVisibilityResponse { }
         coEvery { client.changeMessageVisibility(capture(request)) } returns response
 
-        val result = template.destination(queueName).reject(receivedMessage())
+        val result = template.queue(queueName).reject(receivedMessage())
 
         result shouldBe response
         request.captured.queueUrl shouldBe queueUrl
@@ -290,7 +411,7 @@ class SqsTemplateTest {
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
         val thrown =
-            shouldThrow<SqsOperationException> { template.destination(queueName).acknowledge(receivedMessage()) }
+            shouldThrow<SqsOperationException> { template.queue(queueName).acknowledge(receivedMessage()) }
         thrown.cause shouldBe failure
     }
 
@@ -300,7 +421,7 @@ class SqsTemplateTest {
         val failure = MessageNotInflight { }
         coEvery { client.changeMessageVisibility(any<ChangeMessageVisibilityRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsOperationException> { template.destination(queueName).reject(receivedMessage()) }
+        val thrown = shouldThrow<SqsOperationException> { template.queue(queueName).reject(receivedMessage()) }
         thrown.cause shouldBe failure
     }
 
@@ -311,14 +432,54 @@ class SqsTemplateTest {
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
         val thrown = shouldThrow<SqsQueueNotFoundException> {
-            template.destination(queueName).acknowledge(receivedMessage())
+            template.queue(queueName).acknowledge(receivedMessage())
         }
         thrown.cause shouldBe failure
     }
 
     @Test
-    fun `destination makes no request`() = runTest {
-        template.destination(queueName)
+    fun `queue makes no request`() = runTest {
+        template.queue(queueName)
         confirmVerified(client)
+    }
+
+    @Test
+    fun `create builds CreateQueueRequest with queue name and no resolution`() = runTest {
+        val request = slot<CreateQueueRequest>()
+        val response = CreateQueueResponse { queueUrl = queueUrl }
+        coEvery { client.createQueue(capture(request)) } returns response
+
+        val result = template.queue(queueName).create()
+
+        result shouldBe response
+        request.captured.queueName shouldBe queueName
+        request.captured.attributes.shouldBeNull()
+        request.captured.tags.shouldBeNull()
+        coVerify(exactly = 0) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
+    }
+
+    @Test
+    fun `create passes attributes and tags`() = runTest {
+        val request = slot<CreateQueueRequest>()
+        coEvery { client.createQueue(capture(request)) } returns CreateQueueResponse { queueUrl = queueUrl }
+        val queueAttributes: Map<QueueAttributeName, String> = mapOf(QueueAttributeName.VisibilityTimeout to "30")
+        val queueTags = mapOf("env" to "test")
+
+        template.queue(queueName).create {
+            attributes = queueAttributes
+            tags = queueTags
+        }
+
+        request.captured.attributes shouldBe queueAttributes
+        request.captured.tags shouldBe queueTags
+    }
+
+    @Test
+    fun `create maps SqsException with cause`() = runTest {
+        val failure = SqsException("create denied")
+        coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
+
+        val thrown = shouldThrow<SqsOperationException> { template.queue(queueName).create() }
+        thrown.cause shouldBe failure
     }
 }

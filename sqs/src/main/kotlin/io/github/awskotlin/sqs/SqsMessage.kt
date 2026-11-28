@@ -5,8 +5,8 @@ import aws.sdk.kotlin.services.sqs.model.MessageAttributeValue
 /**
  * A received SQS message with its converted [payload] and the raw SDK metadata.
  *
- * [receiptHandle] is required to [SqsDestinationOperations.acknowledge] or
- * [SqsDestinationOperations.reject] the message in manual acknowledgement mode.
+ * [receiptHandle] is required to [QueueOperations.acknowledge] or
+ * [QueueOperations.reject] the message in manual acknowledgement mode.
  */
 data class SqsMessage<T>(
     val payload: T,

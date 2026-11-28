@@ -1,1 +1,2 @@
 io.github.awskotlin.sns.autoconfigure.SnsAutoConfiguration
+io.github.awskotlin.sns.autoconfigure.SnsSqsFanOutAutoConfiguration

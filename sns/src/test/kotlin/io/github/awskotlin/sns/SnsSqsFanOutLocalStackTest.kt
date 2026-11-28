@@ -26,7 +26,7 @@ import org.testcontainers.utility.DockerImageName
 import java.util.UUID
 
 /**
- * End-to-end SNS -> SQS fan-out against LocalStack: [TopicOperations.subscribeSqs],
+ * End-to-end SNS -> SQS fan-out against LocalStack: [SubscribeSpec.rawMessageDelivery],
  * publish, receive from SQS and parse the envelope with [SnsNotificationParser].
  *
  * Skipped unless Docker is available and LOCALSTACK_AUTH_TOKEN is set
@@ -92,11 +92,11 @@ class SnsSqsFanOutLocalStackTest {
     }
 
     @Test
-    fun `subscribeSqs fan-out delivers the SNS envelope to SQS`() = runBlocking<Unit> {
+    fun `sqs fan-out delivers the SNS envelope to SQS`() = runBlocking<Unit> {
         val fanOut = newFanOut()
         try {
-            template.topic(fanOut.topicArn).subscribeSqs(fanOut.queueArn, rawMessageDelivery = false)
-            template.topic(fanOut.topicArn).publish("hello fan-out", subject = "greeting")
+            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn) { rawMessageDelivery = false }
+            template.topic(fanOut.topicArn).publish("hello fan-out") { subject = "greeting" }
 
             val body = receiveBody(fanOut.queueUrl)
             val notification = SnsNotificationParser.parse(body)
@@ -111,10 +111,10 @@ class SnsSqsFanOutLocalStackTest {
     }
 
     @Test
-    fun `subscribeSqs with rawMessageDelivery delivers the original body without envelope`() = runBlocking<Unit> {
+    fun `rawMessageDelivery delivers the original body without envelope`() = runBlocking<Unit> {
         val fanOut = newFanOut()
         try {
-            template.topic(fanOut.topicArn).subscribeSqs(fanOut.queueArn, rawMessageDelivery = true)
+            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn) { rawMessageDelivery = true }
             template.topic(fanOut.topicArn).publish("raw-body")
 
             receiveBody(fanOut.queueUrl) shouldBe "raw-body"

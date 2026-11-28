@@ -46,6 +46,29 @@ class SecretsManagerTemplateTest {
         result shouldBe response
         request.captured.name shouldBe "my-secret"
         request.captured.secretString shouldBe "s3cr3t"
+        request.captured.description shouldBe null
+        request.captured.kmsKeyId shouldBe null
+        request.captured.forceOverwriteReplicaSecret shouldBe null
+    }
+
+    @Test
+    fun `create spec applies description kmsKeyId and forceOverwriteReplicaSecret`() = runTest {
+        val request = slot<CreateSecretRequest>()
+        val response = CreateSecretResponse { name = "my-secret" }
+        coEvery { client.createSecret(capture(request)) } returns response
+
+        val result = template.secret("my-secret").create("s3cr3t") {
+            description = "payments api key"
+            kmsKeyId = "alias/payments"
+            forceOverwriteReplicaSecret = true
+        }
+
+        result shouldBe response
+        request.captured.name shouldBe "my-secret"
+        request.captured.secretString shouldBe "s3cr3t"
+        request.captured.description shouldBe "payments api key"
+        request.captured.kmsKeyId shouldBe "alias/payments"
+        request.captured.forceOverwriteReplicaSecret shouldBe true
     }
 
     @Test
@@ -59,6 +82,26 @@ class SecretsManagerTemplateTest {
         result shouldBe response
         request.captured.secretId shouldBe "my-secret"
         request.captured.secretString shouldBe "n3w-s3cr3t"
+        request.captured.description shouldBe null
+        request.captured.kmsKeyId shouldBe null
+    }
+
+    @Test
+    fun `update spec applies description and kmsKeyId`() = runTest {
+        val request = slot<UpdateSecretRequest>()
+        val response = UpdateSecretResponse { name = "my-secret" }
+        coEvery { client.updateSecret(capture(request)) } returns response
+
+        val result = template.secret("my-secret").update("n3w-s3cr3t") {
+            description = "rotated payments api key"
+            kmsKeyId = "alias/payments"
+        }
+
+        result shouldBe response
+        request.captured.secretId shouldBe "my-secret"
+        request.captured.secretString shouldBe "n3w-s3cr3t"
+        request.captured.description shouldBe "rotated payments api key"
+        request.captured.kmsKeyId shouldBe "alias/payments"
     }
 
     @Test

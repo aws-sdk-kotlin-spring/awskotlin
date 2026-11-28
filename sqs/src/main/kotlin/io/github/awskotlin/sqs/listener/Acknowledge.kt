@@ -22,10 +22,10 @@ internal class DefaultAcknowledge(
     private val message: SqsMessage<*>
 ) : Acknowledge {
     override suspend fun accept() {
-        template.destination(queueUrl).acknowledge(message)
+        template.queue(queueUrl).acknowledge(message)
     }
 
     override suspend fun reject() {
-        template.destination(queueUrl).reject(message)
+        template.queue(queueUrl).reject(message)
     }
 }

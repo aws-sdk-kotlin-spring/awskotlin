@@ -3,8 +3,9 @@ package io.github.awskotlin.sqs.listener
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.ChangeMessageVisibilityResponse
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
+import io.github.awskotlin.sqs.QueueOperations
+import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsAcknowledgementMode
-import io.github.awskotlin.sqs.SqsDestinationOperations
 import io.github.awskotlin.sqs.SqsMessage
 import io.github.awskotlin.sqs.SqsOperationException
 import io.github.awskotlin.sqs.SqsQueueNotFoundException
@@ -18,6 +19,7 @@ import io.mockk.coVerify
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -38,7 +40,9 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class SqsListenerContainerTest {
     private val template = mockk<SqsTemplate>()
-    private val operations = mockk<SqsDestinationOperations>()
+    private val operations = mockk<QueueOperations>()
+    private val receiveSpec = mockk<ReceiveSpec<String>>()
+    private val receiveConfigure = slot<ReceiveSpec<String>.() -> Unit>()
     private val resolver = mockk<SqsQueueResolver>()
     private val queueUrl = "https://sqs.us-east-1.amazonaws.com/123456789012/orders"
     private val bean = ListenerBean()
@@ -53,15 +57,16 @@ class SqsListenerContainerTest {
 
     private fun stubQueue() {
         coEvery { resolver.resolve("orders") } returns queueUrl
-        every { template.destination(queueUrl) } returns operations
+        every { template.queue(queueUrl) } returns operations
+        every { operations.receive(String::class.java, any()) } returns receiveSpec
+        coEvery { receiveSpec.singleOrNull() } coAnswers { awaitCancellation() }
     }
 
     // Deliver one message, then suspend forever so the poll loop parks without busy-spinning.
     private fun stubReceiveOnce() {
         var delivered = false
-        coEvery {
-            operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL)
-        } coAnswers {
+        every { operations.receive(String::class.java, capture(receiveConfigure)) } returns receiveSpec
+        coEvery { receiveSpec.singleOrNull() } coAnswers {
             if (delivered) {
                 awaitCancellation()
             } else {
@@ -70,6 +75,10 @@ class SqsListenerContainerTest {
             }
         }
     }
+
+    // Applies a captured receive configuration lambda to a real spec so option assertions inspect properties.
+    private fun appliedSpec(configure: ReceiveSpec<String>.() -> Unit): ReceiveSpec<String> =
+        ReceiveSpec(mockk(), mockk(), mockk(), queueUrl, String::class.java).apply(configure)
 
     private fun endpoint(method: KFunction<*>, queues: List<String> = listOf("orders")) =
         SqsListenerEndpoint(bean, method, queues)
@@ -129,14 +138,20 @@ class SqsListenerContainerTest {
     fun `start resolves every queue before polling`() = runTest {
         val urlA = "https://sqs.us-east-1.amazonaws.com/123456789012/a"
         val urlB = "https://sqs.us-east-1.amazonaws.com/123456789012/b"
-        val opsA = mockk<SqsDestinationOperations>()
-        val opsB = mockk<SqsDestinationOperations>()
+        val opsA = mockk<QueueOperations>()
+        val opsB = mockk<QueueOperations>()
+        val specA = mockk<ReceiveSpec<String>>()
+        val specB = mockk<ReceiveSpec<String>>()
+        val configureA = slot<ReceiveSpec<String>.() -> Unit>()
+        val configureB = slot<ReceiveSpec<String>.() -> Unit>()
         coEvery { resolver.resolve("a") } returns urlA
         coEvery { resolver.resolve("b") } returns urlB
-        every { template.destination(urlA) } returns opsA
-        every { template.destination(urlB) } returns opsB
-        coEvery { opsA.receive(String::class.java, any(), any()) } coAnswers { awaitCancellation() }
-        coEvery { opsB.receive(String::class.java, any(), any()) } coAnswers { awaitCancellation() }
+        every { template.queue(urlA) } returns opsA
+        every { template.queue(urlB) } returns opsB
+        every { opsA.receive(String::class.java, capture(configureA)) } returns specA
+        every { opsB.receive(String::class.java, capture(configureB)) } returns specB
+        coEvery { specA.singleOrNull() } coAnswers { awaitCancellation() }
+        coEvery { specB.singleOrNull() } coAnswers { awaitCancellation() }
         val container = SqsListenerContainer(
             endpoint(ListenerBean::plain, listOf("a", "b")),
             template,
@@ -150,8 +165,14 @@ class SqsListenerContainerTest {
 
         coVerify(exactly = 1) { resolver.resolve("a") }
         coVerify(exactly = 1) { resolver.resolve("b") }
-        coVerify(exactly = 1) { opsA.receive(String::class.java, 10.seconds, SqsAcknowledgementMode.MANUAL) }
-        coVerify(exactly = 1) { opsB.receive(String::class.java, 10.seconds, SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 1) { opsA.receive(String::class.java, any()) }
+        coVerify(exactly = 1) { opsB.receive(String::class.java, any()) }
+        coVerify(atLeast = 1) { specA.singleOrNull() }
+        coVerify(atLeast = 1) { specB.singleOrNull() }
+        appliedSpec(configureA.captured).timeout shouldBe 10.seconds
+        appliedSpec(configureB.captured).timeout shouldBe 10.seconds
+        appliedSpec(configureA.captured).acknowledgement shouldBe SqsAcknowledgementMode.MANUAL
+        appliedSpec(configureB.captured).acknowledgement shouldBe SqsAcknowledgementMode.MANUAL
         container.stop()
     }
 
@@ -164,7 +185,7 @@ class SqsListenerContainerTest {
         shouldThrow<SqsQueueNotFoundException> { container.start() }
 
         container.isRunning shouldBe false
-        coVerify(exactly = 0) { template.destination(any()) }
+        coVerify(exactly = 0) { template.queue(any()) }
     }
 
     @Test
@@ -194,7 +215,10 @@ class SqsListenerContainerTest {
         advanceUntilIdle()
 
         bean.plainCalls shouldBe listOf("p")
-        coVerify(exactly = 2) { operations.receive(String::class.java, 10.seconds, SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
+        coVerify(atLeast = 1) { receiveSpec.singleOrNull() }
+        appliedSpec(receiveConfigure.captured).timeout shouldBe 10.seconds
+        appliedSpec(receiveConfigure.captured).acknowledgement shouldBe SqsAcknowledgementMode.MANUAL
         coVerify(exactly = 1) { operations.acknowledge(message) }
         container.stop()
     }
@@ -257,7 +281,7 @@ class SqsListenerContainerTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { operations.acknowledge(any()) }
-        coVerify(exactly = 2) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
         container.isRunning shouldBe true
         container.stop()
     }
@@ -282,9 +306,7 @@ class SqsListenerContainerTest {
     fun `empty receive continues polling without processing`() = runTest {
         stubQueue()
         var delivered = false
-        coEvery {
-            operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL)
-        } coAnswers {
+        coEvery { receiveSpec.singleOrNull() } coAnswers {
             if (delivered) {
                 awaitCancellation()
             } else {
@@ -298,7 +320,7 @@ class SqsListenerContainerTest {
         advanceUntilIdle()
 
         bean.plainCalls shouldBe emptyList()
-        coVerify(exactly = 2) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
         coVerify(exactly = 0) { operations.acknowledge(any()) }
         container.stop()
     }
@@ -307,9 +329,7 @@ class SqsListenerContainerTest {
     fun `receive errors back off exponentially and reset on success`() = runTest {
         stubQueue()
         var calls = 0
-        coEvery {
-            operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL)
-        } coAnswers {
+        coEvery { receiveSpec.singleOrNull() } coAnswers {
             calls++
             if (calls <= 2) throw SqsOperationException("down") else awaitCancellation()
         }
@@ -317,19 +337,19 @@ class SqsListenerContainerTest {
 
         container.start()
         runCurrent()
-        coVerify(exactly = 1) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 1) { operations.receive(String::class.java, any()) }
 
         advanceTimeBy(1.seconds)
         runCurrent()
-        coVerify(exactly = 2) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
 
         advanceTimeBy(1.seconds)
         runCurrent()
-        coVerify(exactly = 2) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
 
         advanceTimeBy(1.seconds)
         runCurrent()
-        coVerify(exactly = 3) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 3) { operations.receive(String::class.java, any()) }
         container.stop()
     }
 
@@ -349,7 +369,7 @@ class SqsListenerContainerTest {
         container.isRunning shouldBe false
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { operations.receive(String::class.java, any(), SqsAcknowledgementMode.MANUAL) }
+        coVerify(exactly = 2) { operations.receive(String::class.java, any()) }
         isActive shouldBe true
     }
 

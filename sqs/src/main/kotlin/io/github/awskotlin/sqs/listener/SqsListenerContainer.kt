@@ -106,8 +106,10 @@ class SqsListenerContainer(
         while (true) {
             semaphore.acquire()
             val message = try {
-                template.destination(queueUrl)
-                    .receive(method.payloadType, config.pollTime, SqsAcknowledgementMode.MANUAL)
+                template.queue(queueUrl).receive(method.payloadType) {
+                    timeout = config.pollTime
+                    acknowledgement = SqsAcknowledgementMode.MANUAL
+                }.singleOrNull()
             } catch (e: CancellationException) {
                 semaphore.release()
                 throw e
@@ -138,7 +140,7 @@ class SqsListenerContainer(
         try {
             method.invoke(endpoint.bean, message, DefaultAcknowledge(template, queueUrl, message))
             if (!method.hasAcknowledgeParameter) {
-                template.destination(queueUrl).acknowledge(message)
+                template.queue(queueUrl).acknowledge(message)
             }
         } catch (e: CancellationException) {
             throw e

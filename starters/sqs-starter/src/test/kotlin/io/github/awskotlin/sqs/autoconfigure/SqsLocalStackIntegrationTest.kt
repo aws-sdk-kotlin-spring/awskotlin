@@ -88,33 +88,39 @@ class SqsLocalStackIntegrationTest {
     @Test
     fun `template send and AUTO receive round trip deletes the message`() = runBlocking<Unit> {
         val queue = newQueue()
-        val operations = template.destination(queue)
+        val operations = template.queue(queue)
         operations.send("hello-auto")
 
-        val received = operations.receive(String::class.java, 10.seconds)
+        val received = operations.receive(String::class.java) { timeout = 10.seconds }.singleOrNull()
         received.shouldNotBeNull().payload shouldBe "hello-auto"
 
         // AUTO acknowledgement already deleted the message; a short poll finds nothing.
-        operations.receive(String::class.java, 2.seconds) shouldBe null
+        operations.receive(String::class.java) { timeout = 2.seconds }.singleOrNull() shouldBe null
     }
 
     @Test
     fun `manual acknowledge deletes and reject makes the message visible again`() = runBlocking<Unit> {
         val queue = newQueue()
-        val operations = template.destination(queue)
+        val operations = template.queue(queue)
         operations.send("hello-manual")
 
-        val first = operations.receive(String::class.java, 10.seconds, SqsAcknowledgementMode.MANUAL)
+        val first = operations.receive(String::class.java) {
+            timeout = 10.seconds
+            acknowledgement = SqsAcknowledgementMode.MANUAL
+        }.singleOrNull()
         first.shouldNotBeNull().payload shouldBe "hello-manual"
 
         // reject sets visibility timeout 0, so the same message can be received again.
         operations.reject(first)
-        val redelivered = operations.receive(String::class.java, 10.seconds, SqsAcknowledgementMode.MANUAL)
+        val redelivered = operations.receive(String::class.java) {
+            timeout = 10.seconds
+            acknowledgement = SqsAcknowledgementMode.MANUAL
+        }.singleOrNull()
         redelivered.shouldNotBeNull().payload shouldBe "hello-manual"
         redelivered.messageId shouldBe first.messageId
 
         operations.acknowledge(redelivered)
-        operations.receive(String::class.java, 2.seconds) shouldBe null
+        operations.receive(String::class.java) { timeout = 2.seconds }.singleOrNull() shouldBe null
     }
 
     @Test
@@ -125,12 +131,12 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(AutoAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.destination(AUTO_ACK_QUEUE).send("hello-listener") }
+            runBlocking { springTemplate.queue(AUTO_ACK_QUEUE).send("hello-listener") }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-listener") }
 
             // No Acknowledge parameter: the container deleted the message after invocation.
             runBlocking {
-                springTemplate.destination(AUTO_ACK_QUEUE).receive(String::class.java, 2.seconds)
+                springTemplate.queue(AUTO_ACK_QUEUE).receive(String::class.java) { timeout = 2.seconds }.singleOrNull()
             } shouldBe null
         }
     }
@@ -143,12 +149,14 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(ManualAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.destination(MANUAL_ACK_QUEUE).send("hello-manual-listener") }
+            runBlocking { springTemplate.queue(MANUAL_ACK_QUEUE).send("hello-manual-listener") }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-manual-listener") }
 
             // Acknowledge.accept() deleted the message; nothing is redelivered.
             runBlocking {
-                springTemplate.destination(MANUAL_ACK_QUEUE).receive(String::class.java, 2.seconds)
+                springTemplate.queue(MANUAL_ACK_QUEUE).receive(String::class.java) {
+                    timeout = 2.seconds
+                }.singleOrNull()
             } shouldBe null
         }
     }

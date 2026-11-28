@@ -15,7 +15,7 @@ import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
-class TopicOperationsSubscribeSqsTest {
+class TopicOperationsSubscribeSpecTest {
     private val client = mockk<SnsClient>()
     private val template = SnsTemplate(client)
     private val topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic"
@@ -23,7 +23,7 @@ class TopicOperationsSubscribeSqsTest {
     private val subArn = "arn:aws:sns:us-east-1:123456789012:my-topic:sub-1"
 
     @Test
-    fun `subscribeSqs subscribes with sqs protocol and defaults RawMessageDelivery to false`() = runTest {
+    fun `subscribe with rawMessageDelivery false subscribes with sqs protocol and sets the attribute`() = runTest {
         val subscribeRequest = slot<SubscribeRequest>()
         val attributesRequest = slot<SetSubscriptionAttributesRequest>()
         val response = SubscribeResponse { subscriptionArn = subArn }
@@ -31,7 +31,7 @@ class TopicOperationsSubscribeSqsTest {
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        val result = template.topic(topicArn).subscribeSqs(queueArn)
+        val result = template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery = false }
 
         result shouldBe response
         subscribeRequest.captured.topicArn shouldBe topicArn
@@ -43,13 +43,13 @@ class TopicOperationsSubscribeSqsTest {
     }
 
     @Test
-    fun `subscribeSqs with rawMessageDelivery true sets the attribute to true`() = runTest {
+    fun `subscribe with rawMessageDelivery true sets the attribute to true`() = runTest {
         val attributesRequest = slot<SetSubscriptionAttributesRequest>()
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { subscriptionArn = subArn }
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        template.topic(topicArn).subscribeSqs(queueArn, rawMessageDelivery = true)
+        template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery = true }
 
         attributesRequest.captured.subscriptionArn shouldBe subArn
         attributesRequest.captured.attributeName shouldBe "RawMessageDelivery"
@@ -57,10 +57,22 @@ class TopicOperationsSubscribeSqsTest {
     }
 
     @Test
-    fun `subscribeSqs fails when the subscribe response has no subscriptionArn`() = runTest {
+    fun `subscribe without rawMessageDelivery does not touch subscription attributes`() = runTest {
+        coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { subscriptionArn = subArn }
+
+        template.topic(topicArn).subscribe("sqs", queueArn)
+
+        coVerify(exactly = 0) { client.setSubscriptionAttributes(any<SetSubscriptionAttributesRequest>()) }
+    }
+
+    @Test
+    fun `subscribe with rawMessageDelivery fails when the subscribe response has no subscriptionArn`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
-        val thrown = shouldThrow<IllegalStateException> { template.topic(topicArn).subscribeSqs(queueArn) }
+        val thrown =
+            shouldThrow<IllegalStateException> {
+                template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery = false }
+            }
 
         thrown.message.shouldContain(queueArn)
         coVerify(exactly = 0) { client.setSubscriptionAttributes(any<SetSubscriptionAttributesRequest>()) }

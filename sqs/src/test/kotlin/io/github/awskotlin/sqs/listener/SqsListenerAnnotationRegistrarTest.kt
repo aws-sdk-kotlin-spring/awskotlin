@@ -1,7 +1,8 @@
 package io.github.awskotlin.sqs.listener
 
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
-import io.github.awskotlin.sqs.SqsDestinationOperations
+import io.github.awskotlin.sqs.QueueOperations
+import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsMessage
 import io.github.awskotlin.sqs.SqsQueueNotFoundException
 import io.github.awskotlin.sqs.SqsQueueResolver
@@ -25,15 +26,17 @@ import org.springframework.aop.framework.ProxyFactory
 class SqsListenerAnnotationRegistrarTest {
     private val template = mockk<SqsTemplate>()
     private val resolver = mockk<SqsQueueResolver>()
-    private val operations = mockk<SqsDestinationOperations>()
+    private val operations = mockk<QueueOperations>()
+    private val receiveSpec = mockk<ReceiveSpec<String>>()
     private val urlA = "https://sqs.us-east-1.amazonaws.com/123456789012/a"
     private val urlB = "https://sqs.us-east-1.amazonaws.com/123456789012/b"
     private val urlC = "https://sqs.us-east-1.amazonaws.com/123456789012/c"
 
     private fun stubQueue(name: String, url: String) {
         coEvery { resolver.resolve(name) } returns url
-        every { template.destination(url) } returns operations
-        coEvery { operations.receive(String::class.java, any(), any()) } coAnswers { awaitCancellation() }
+        every { template.queue(url) } returns operations
+        every { operations.receive(String::class.java, any()) } returns receiveSpec
+        coEvery { receiveSpec.singleOrNull() } coAnswers { awaitCancellation() }
     }
 
     @Test
@@ -52,7 +55,8 @@ class SqsListenerAnnotationRegistrarTest {
         coVerify(exactly = 1) { resolver.resolve("a") }
         coVerify(exactly = 1) { resolver.resolve("b") }
         coVerify(exactly = 1) { resolver.resolve("c") }
-        coVerify(exactly = 3) { operations.receive(String::class.java, any(), any()) }
+        coVerify(exactly = 3) { operations.receive(String::class.java, any()) }
+        coVerify(atLeast = 3) { receiveSpec.singleOrNull() }
         registrar.stop()
         registrar.isRunning shouldBe false
     }
@@ -119,7 +123,8 @@ class SqsListenerAnnotationRegistrarTest {
         advanceUntilIdle()
 
         registrar.isRunning shouldBe false
-        coVerify(exactly = 3) { operations.receive(String::class.java, any(), any()) }
+        coVerify(exactly = 3) { operations.receive(String::class.java, any()) }
+        coVerify(atLeast = 3) { receiveSpec.singleOrNull() }
     }
 
     @Test
@@ -257,12 +262,14 @@ class SqsListenerAnnotationRegistrarTest {
     )
 
     // Deliver one message on the queue, then park so the poll loop does not busy-spin.
-    private fun stubQueueOnce(name: String, url: String, message: SqsMessage<String>): SqsDestinationOperations {
-        val queueOperations = mockk<SqsDestinationOperations>()
+    private fun stubQueueOnce(name: String, url: String, message: SqsMessage<String>): QueueOperations {
+        val queueOperations = mockk<QueueOperations>()
+        val spec = mockk<ReceiveSpec<String>>()
         coEvery { resolver.resolve(name) } returns url
-        every { template.destination(url) } returns queueOperations
+        every { template.queue(url) } returns queueOperations
+        every { queueOperations.receive(String::class.java, any()) } returns spec
         var delivered = false
-        coEvery { queueOperations.receive(String::class.java, any(), any()) } coAnswers {
+        coEvery { spec.singleOrNull() } coAnswers {
             if (delivered) {
                 awaitCancellation()
             } else {

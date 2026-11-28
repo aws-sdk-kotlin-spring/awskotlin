@@ -22,6 +22,7 @@ dependencies {
     api(project(":core"))
     implementation(libs.springBootAutoconfigure)
     implementation(libs.kotlinStdlib)
+    implementation(libs.kotlinCoroutinesCore)
     testImplementation(libs.springBootStarterTest)
     testImplementation(libs.bundles.kotest)
     testImplementation(libs.bundles.mockk)

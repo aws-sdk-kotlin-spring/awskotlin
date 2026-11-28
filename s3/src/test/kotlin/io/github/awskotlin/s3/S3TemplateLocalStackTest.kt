@@ -84,16 +84,16 @@ class S3TemplateLocalStackTest {
 
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
-        bucket.`object`(key).put(ByteStream.fromBytes(bytes), contentType = "text/plain")
+        bucket.`object`(key).put(ByteStream.fromBytes(bytes)) { contentType = "text/plain" }
 
-        bucket.`object`(key).get() shouldBe bytes
+        bucket.`object`(key).get().bytes() shouldBe bytes
 
-        val listed = bucket.listObjects(prefix = "docs/")
+        val listed = bucket.listObjects("docs/").page()
         listed.contents.shouldNotBeNull().map { it.key } shouldContainExactly listOf(key)
 
         bucket.`object`(key).delete()
 
-        val afterDelete = bucket.listObjects(prefix = "docs/")
+        val afterDelete = bucket.listObjects("docs/").page()
         (afterDelete.contents ?: emptyList()) shouldBe emptyList()
     }
 
@@ -109,7 +109,7 @@ class S3TemplateLocalStackTest {
         val objectOps = template.bucket(bucketName).`object`(key)
         objectOps.put(ByteStream.fromBytes(bytes))
 
-        objectOps.get() shouldBe bytes
+        objectOps.get().bytes() shouldBe bytes
 
         objectOps.delete()
     }

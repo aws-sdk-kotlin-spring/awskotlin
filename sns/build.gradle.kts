@@ -19,6 +19,7 @@ dependencyManagement {
 
 dependencies {
     api(libs.awsSdkKotlinSns)
+    api(libs.awsSqs)
     implementation(libs.kotlinStdlib)
     implementation(libs.kotlinCoroutinesCore)
     implementation(libs.kotlinxSerializationJson)

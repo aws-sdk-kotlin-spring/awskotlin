@@ -1,8 +1,11 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
+import aws.sdk.kotlin.services.sns.model.CreateTopicRequest
+import aws.sdk.kotlin.services.sns.model.CreateTopicResponse
 import aws.sdk.kotlin.services.sns.model.DeleteTopicRequest
 import aws.sdk.kotlin.services.sns.model.DeleteTopicResponse
+import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sns.model.NotFoundException
 import aws.sdk.kotlin.services.sns.model.PublishRequest
 import aws.sdk.kotlin.services.sns.model.PublishResponse
@@ -31,7 +34,7 @@ class SnsTemplateTest {
         val response = PublishResponse { messageId = "msg-1" }
         coEvery { client.publish(capture(request)) } returns response
 
-        val result = template.topic(topicArn).publish("hello", subject = "greeting")
+        val result = template.topic(topicArn).publish("hello") { subject = "greeting" }
 
         result shouldBe response
         request.captured.topicArn shouldBe topicArn
@@ -52,6 +55,37 @@ class SnsTemplateTest {
     }
 
     @Test
+    fun `publish with messageStructure and messageAttributes sets them on the request`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns PublishResponse { }
+        val attributes = mapOf(
+            "eventType" to MessageAttributeValue {
+                dataType = "String"
+                stringValue = "order.created"
+            }
+        )
+
+        template.topic(topicArn).publish("hello") {
+            messageStructure = "json"
+            messageAttributes = attributes
+        }
+
+        request.captured.messageStructure shouldBe "json"
+        request.captured.messageAttributes shouldBe attributes
+    }
+
+    @Test
+    fun `publish without options leaves messageStructure and messageAttributes unset`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns PublishResponse { }
+
+        template.topic(topicArn).publish("hello")
+
+        request.captured.messageStructure.shouldBeNull()
+        request.captured.messageAttributes.shouldBeNull()
+    }
+
+    @Test
     fun `subscribe builds SubscribeRequest with topicArn protocol and endpoint`() = runTest {
         val request = slot<SubscribeRequest>()
         val response = SubscribeResponse { subscriptionArn = "arn:aws:sns:us-east-1:123456789012:my-topic:sub-1" }
@@ -63,6 +97,32 @@ class SnsTemplateTest {
         request.captured.topicArn shouldBe topicArn
         request.captured.protocol shouldBe "email"
         request.captured.endpoint shouldBe "user@example.com"
+    }
+
+    @Test
+    fun `subscribe with attributes and returnSubscriptionArn sets them on the request`() = runTest {
+        val request = slot<SubscribeRequest>()
+        coEvery { client.subscribe(capture(request)) } returns SubscribeResponse { }
+        val filterAttributes = mapOf("FilterPolicy" to """{"eventType":["order.created"]}""")
+
+        template.topic(topicArn).subscribe("sqs", "arn:aws:sqs:us-east-1:123456789012:my-queue") {
+            attributes = filterAttributes
+            returnSubscriptionArn = true
+        }
+
+        request.captured.attributes shouldBe filterAttributes
+        request.captured.returnSubscriptionArn shouldBe true
+    }
+
+    @Test
+    fun `subscribe without options leaves attributes and returnSubscriptionArn unset`() = runTest {
+        val request = slot<SubscribeRequest>()
+        coEvery { client.subscribe(capture(request)) } returns SubscribeResponse { }
+
+        template.topic(topicArn).subscribe("email", "user@example.com")
+
+        request.captured.attributes.shouldBeNull()
+        request.captured.returnSubscriptionArn.shouldBeNull()
     }
 
     @Test
@@ -104,7 +164,43 @@ class SnsTemplateTest {
         val failure = SnsException("access denied")
         coEvery { client.subscribe(any<SubscribeRequest>()) } throws failure
 
-        val thrown = shouldThrow<SnsException> { template.topic(topicArn).subscribe("email", "user@example.com") }
+        val thrown =
+            shouldThrow<SnsException> {
+                template.topic(topicArn).subscribe("email", "user@example.com")
+            }
+        thrown shouldBe failure
+    }
+
+    @Test
+    fun `createTopic builds CreateTopicRequest with name`() = runTest {
+        val request = slot<CreateTopicRequest>()
+        val response = CreateTopicResponse { topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic" }
+        coEvery { client.createTopic(capture(request)) } returns response
+
+        val result = template.createTopic("my-topic")
+
+        result shouldBe response
+        request.captured.name shouldBe "my-topic"
+        request.captured.attributes.shouldBeNull()
+    }
+
+    @Test
+    fun `createTopic passes attributes`() = runTest {
+        val request = slot<CreateTopicRequest>()
+        coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { }
+        val fifoAttributes = mapOf("FifoTopic" to "true")
+
+        template.createTopic("my-topic.fifo") { attributes = fifoAttributes }
+
+        request.captured.attributes shouldBe fifoAttributes
+    }
+
+    @Test
+    fun `createTopic propagates SDK exceptions unchanged`() = runTest {
+        val failure = SnsException("access denied")
+        coEvery { client.createTopic(any<CreateTopicRequest>()) } throws failure
+
+        val thrown = shouldThrow<SnsException> { template.createTopic("my-topic") }
         thrown shouldBe failure
     }
 }

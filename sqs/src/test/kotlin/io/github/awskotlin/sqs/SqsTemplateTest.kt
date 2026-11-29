@@ -574,12 +574,12 @@ class SqsTemplateTest {
     }
 
     @Test
-    fun `create builds CreateQueueRequest with queue name and no resolution`() = runTest {
+    fun `createQueue builds CreateQueueRequest with queue name and no resolution`() = runTest {
         val request = slot<CreateQueueRequest>()
         val url = queueUrl
         coEvery { client.createQueue(capture(request)) } returns CreateQueueResponse { queueUrl = url }
 
-        val result = template.queue(queueName).create().send()
+        val result = template.createQueue(queueName).send()
 
         result shouldBe CreateQueueResult(queueUrl = queueUrl)
         request.captured.queueName shouldBe queueName
@@ -589,14 +589,14 @@ class SqsTemplateTest {
     }
 
     @Test
-    fun `create passes attributes and tags`() = runTest {
+    fun `createQueue passes attributes and tags`() = runTest {
         val request = slot<CreateQueueRequest>()
         val url = queueUrl
         coEvery { client.createQueue(capture(request)) } returns CreateQueueResponse { queueUrl = url }
         val queueAttributes: Map<QueueAttributeName, String> = mapOf(QueueAttributeName.VisibilityTimeout to "30")
         val queueTags = mapOf("env" to "test")
 
-        template.queue(queueName).create()
+        template.createQueue(queueName)
             .attributes(queueAttributes)
             .tags(queueTags)
             .send()
@@ -606,11 +606,11 @@ class SqsTemplateTest {
     }
 
     @Test
-    fun `create maps SqsException with cause`() = runTest {
+    fun `createQueue maps SqsException with cause`() = runTest {
         val failure = SqsException("create denied")
         coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsOperationException> { template.queue(queueName).create().send() }
+        val thrown = shouldThrow<SqsOperationException> { template.createQueue(queueName).send() }
         thrown.cause shouldBe failure
     }
 }

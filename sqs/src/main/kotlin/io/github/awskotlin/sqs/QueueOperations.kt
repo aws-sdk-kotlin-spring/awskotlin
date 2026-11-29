@@ -14,10 +14,11 @@ import aws.sdk.kotlin.services.sqs.model.SqsException
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
  *
  * Standard queues only; no implicit queue creation. The selector (queue name or URL)
- * is resolved lazily on the first terminal.
+ * is resolved lazily on the first terminal. Create queues with
+ * [SqsTemplate.createQueue].
  *
- * [message] and [create] return accumulating specs whose options are chained methods;
- * their `send()` terminals perform the request. [receive] returns a [ReceiveSpec]
+ * [message] returns an accumulating spec whose options are chained methods; its
+ * `send()` terminal performs the request. [receive] returns a [ReceiveSpec]
  * configured by chained methods; its terminals [ReceiveSpec.single],
  * [ReceiveSpec.singleOrNull], [ReceiveSpec.list] and [ReceiveSpec.flow] perform the
  * request. [url], [exists], [acknowledge] and [reject] execute directly.
@@ -44,9 +45,6 @@ class QueueOperations internal constructor(
      */
     fun <T : Any> receive(targetType: Class<T>): ReceiveSpec<T> =
         ReceiveSpec(client, converter, queueResolver, queueNameOrUrl, targetType)
-
-    /** Returns accumulating options for creating this queue (the selector is used as the queue name). */
-    fun create(): CreateQueueSpec = CreateQueueSpec(client, queueNameOrUrl)
 
     /** Returns the resolved queue URL for the selector. */
     suspend fun url(): String = queueResolver.resolve(queueNameOrUrl)

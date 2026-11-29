@@ -154,12 +154,12 @@ class SqsTemplate(
     private val queueResolver: SqsQueueResolver = SqsQueueResolver(client),
 ) {
     fun queue(queueNameOrUrl: String): QueueOperations
+    fun createQueue(queueName: String): CreateQueueSpec          // mirror of SnsTemplate.createTopic
 }
 
 class QueueOperations internal constructor(client, converter, queueResolver, queueNameOrUrl) {
     fun message(payload: Any): SendSpec
     fun <T : Any> receive(targetType: Class<T>): ReceiveSpec<T>   // + reified extension receive<T>()
-    fun create(): CreateQueueSpec
     suspend fun url(): String
     suspend fun exists(): Boolean
     suspend fun acknowledge(message: SqsMessage<*>): Unit
@@ -206,6 +206,9 @@ Notes:
 - `message(payload)` is the send-spec factory and `.send()` the terminal — the AMQPClient
   `publish(exchange, rk).message(m).send()` shape, avoiding the `send(event).send()`
   double verb.
+- `createQueue(name)` lives on the template (mirroring `SnsTemplate.createTopic`), not on
+  `QueueOperations`: creating a queue is not scoped to an existing queue, and
+  `queue(name).create().send()` reads as a double verb.
 - `onConversionError(SKIP)` fixes the main reported friction: the example service currently
   bypasses the template with a raw `SqsClient` + `runCatching` to skip bad bodies. With
   `SKIP`, conversion-failed messages are excluded and left in the queue (they become

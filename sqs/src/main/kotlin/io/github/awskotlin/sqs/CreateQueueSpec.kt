@@ -5,13 +5,12 @@ import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 
 /**
- * Accumulating options for a queue creation created by [QueueOperations.create].
+ * Accumulating options for a queue creation created by [SqsTemplate.createQueue].
  * Options are chained methods; the suspend terminal [send] creates the queue and
  * maps the response to a [CreateQueueResult].
  *
- * The queue selector is used as the queue name. Creation is idempotent when the queue
- * already exists with identical attributes. SDK errors are mapped to typed template
- * errors with the original cause preserved.
+ * Creation is idempotent when the queue already exists with identical attributes.
+ * SDK errors are mapped to typed template errors with the original cause preserved.
  */
 class CreateQueueSpec internal constructor(private val client: SqsClient, private val queueName: String,) {
     private var attributes: Map<QueueAttributeName, String>? = null

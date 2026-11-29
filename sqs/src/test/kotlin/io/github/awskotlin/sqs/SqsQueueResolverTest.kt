@@ -4,7 +4,6 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlRequest
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlResponse
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
-import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -72,13 +71,13 @@ class SqsQueueResolverTest {
 
     @Test
     fun `FIFO queue name is rejected before any SDK call`() = runTest {
-        shouldThrow<OperationException> { resolver.resolve("orders.fifo") }
+        shouldThrow<SqsException> { resolver.resolve("orders.fifo") }
         confirmVerified(client)
     }
 
     @Test
     fun `FIFO queue URL is rejected before any SDK call`() = runTest {
-        shouldThrow<OperationException> { resolver.resolve("$queueUrl.fifo") }
+        shouldThrow<SqsException> { resolver.resolve("$queueUrl.fifo") }
         confirmVerified(client)
     }
 }

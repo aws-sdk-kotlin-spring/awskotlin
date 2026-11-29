@@ -24,7 +24,6 @@ import aws.sdk.kotlin.services.s3.model.ListObjectsV2Response
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.PutObjectRequest
 import aws.sdk.kotlin.services.s3.model.PutObjectResponse
-import aws.sdk.kotlin.services.s3.model.S3Exception
 import aws.sdk.kotlin.services.s3.model.StorageClass
 import aws.smithy.kotlin.runtime.content.ByteStream
 import aws.smithy.kotlin.runtime.content.toByteArray
@@ -47,6 +46,7 @@ import aws.sdk.kotlin.services.s3.model.CopyObjectResult as SdkCopyObjectResult
 import aws.sdk.kotlin.services.s3.model.DeletedObject as SdkDeletedObject
 import aws.sdk.kotlin.services.s3.model.Error as S3Error
 import aws.sdk.kotlin.services.s3.model.Object as S3Object
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 class S3TemplateTest {
     private val client = mockk<S3Client>()
@@ -70,10 +70,10 @@ class S3TemplateTest {
 
     @Test
     fun `bucket exists propagates other SDK exceptions`() = runTest {
-        val failure = S3Exception("access denied")
+        val failure = SdkS3Exception("access denied")
         coEvery { client.headBucket(any<HeadBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<S3Exception> { template.bucket("test-bucket").exists() }
+        val thrown = shouldThrow<SdkS3Exception> { template.bucket("test-bucket").exists() }
         thrown shouldBe failure
     }
 

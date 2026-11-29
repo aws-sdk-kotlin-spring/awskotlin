@@ -3,7 +3,6 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.getQueueUrl
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
-import io.github.awskotlin.common.OperationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -13,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
  * URLs (`https://` or `http://`) pass through unchanged. Names are resolved with
  * `getQueueUrl`; the cache is guarded by a [Mutex] so concurrent coroutines never
  * trigger duplicate lookups for the same name. FIFO queues (`.fifo` suffix) are
- * rejected with [OperationException] before any SDK call.
+ * rejected with [SqsException] before any SDK call.
  */
 class SqsQueueResolver(private val client: SqsClient) {
     private val mutex = Mutex()
@@ -22,7 +21,7 @@ class SqsQueueResolver(private val client: SqsClient) {
     /** Returns the queue URL for [queueNameOrUrl]. */
     suspend fun resolve(queueNameOrUrl: String): String {
         if (queueNameOrUrl.endsWith(".fifo")) {
-            throw OperationException("FIFO queues are not supported: $queueNameOrUrl")
+            throw SqsException("FIFO queues are not supported: $queueNameOrUrl")
         }
         if (queueNameOrUrl.startsWith("https://") || queueNameOrUrl.startsWith("http://")) {
             return queueNameOrUrl

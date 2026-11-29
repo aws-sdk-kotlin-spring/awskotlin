@@ -3,7 +3,6 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sqs.sendMessage
-import io.github.awskotlin.common.OperationException
 import kotlin.time.Duration
 
 /**
@@ -43,7 +42,7 @@ class SendSpec internal constructor(
     internal suspend fun execute(): SendResult {
         val delaySeconds = delay?.inWholeSeconds
         if (delaySeconds != null && delaySeconds !in 0..MAX_DELAY_SECONDS) {
-            throw OperationException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")
+            throw SqsException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")
         }
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
         val body = converter.toBody(payload)

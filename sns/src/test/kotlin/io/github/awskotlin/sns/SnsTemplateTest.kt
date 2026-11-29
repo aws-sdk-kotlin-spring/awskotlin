@@ -11,13 +11,11 @@ import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sns.model.NotFoundException
 import aws.sdk.kotlin.services.sns.model.PublishRequest
 import aws.sdk.kotlin.services.sns.model.PublishResponse
-import aws.sdk.kotlin.services.sns.model.SnsException
 import aws.sdk.kotlin.services.sns.model.SubscribeRequest
 import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sns.model.Topic
 import aws.sdk.kotlin.services.sns.model.UnsubscribeRequest
 import aws.sdk.kotlin.services.sns.model.UnsubscribeResponse
-import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -27,6 +25,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
 
 class SnsTemplateTest {
     private val client = mockk<SnsClient>()
@@ -178,7 +177,7 @@ class SnsTemplateTest {
     fun `subscribe without a subscriptionArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
-        shouldThrow<OperationException> {
+        shouldThrow<SnsException> {
             template.topic(topicArn).subscribe("email", "user@example.com")
         }
     }
@@ -215,11 +214,11 @@ class SnsTemplateTest {
 
     @Test
     fun `subscribe propagates other SDK exceptions unchanged`() = runTest {
-        val failure = SnsException("access denied")
+        val failure = SdkSnsException("access denied")
         coEvery { client.subscribe(any<SubscribeRequest>()) } throws failure
 
         val thrown =
-            shouldThrow<SnsException> {
+            shouldThrow<SdkSnsException> {
                 template.topic(topicArn).subscribe("email", "user@example.com")
             }
         thrown shouldBe failure
@@ -253,15 +252,15 @@ class SnsTemplateTest {
     fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<OperationException> { template.createTopic("my-topic") }
+        shouldThrow<SnsException> { template.createTopic("my-topic") }
     }
 
     @Test
     fun `createTopic propagates SDK exceptions unchanged`() = runTest {
-        val failure = SnsException("access denied")
+        val failure = SdkSnsException("access denied")
         coEvery { client.createTopic(any<CreateTopicRequest>()) } throws failure
 
-        val thrown = shouldThrow<SnsException> { template.createTopic("my-topic") }
+        val thrown = shouldThrow<SdkSnsException> { template.createTopic("my-topic") }
         thrown shouldBe failure
     }
 }

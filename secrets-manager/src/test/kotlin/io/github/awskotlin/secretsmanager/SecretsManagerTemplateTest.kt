@@ -11,7 +11,6 @@ import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
 import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException
 import aws.sdk.kotlin.services.secretsmanager.model.UpdateSecretRequest
 import aws.sdk.kotlin.services.secretsmanager.model.UpdateSecretResponse
-import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -115,7 +114,7 @@ class SecretsManagerTemplateTest {
         coEvery { client.createSecret(any<CreateSecretRequest>()) } returns
             CreateSecretResponse { name = "my-secret" }
 
-        shouldThrow<OperationException> { template.secret("my-secret").create("v") }
+        shouldThrow<SecretsException> { template.secret("my-secret").create("v") }
     }
 
     @Test

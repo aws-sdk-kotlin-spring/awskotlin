@@ -5,7 +5,6 @@ import aws.sdk.kotlin.services.sns.model.SetSubscriptionAttributesRequest
 import aws.sdk.kotlin.services.sns.model.SetSubscriptionAttributesResponse
 import aws.sdk.kotlin.services.sns.model.SubscribeRequest
 import aws.sdk.kotlin.services.sns.model.SubscribeResponse
-import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -71,7 +70,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
         val thrown =
-            shouldThrow<OperationException> {
+            shouldThrow<SnsException> {
                 template.topic(topicArn).subscribe("sqs", queueArn, false)
             }
 

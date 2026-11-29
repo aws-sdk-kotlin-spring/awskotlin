@@ -3,6 +3,7 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
+import io.github.awskotlin.common.OperationException
 
 /**
  * Configuration receiver for [SqsTemplate.createQueue]. Options are set by calling the
@@ -38,7 +39,7 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
         return CreateQueueResult(
             queueUrl =
             response.queueUrl
-                ?: throw SqsOperationException("CreateQueue returned no queue URL for $queueName")
+                ?: throw OperationException("CreateQueue returned no queue URL for $queueName")
         )
     }
 }

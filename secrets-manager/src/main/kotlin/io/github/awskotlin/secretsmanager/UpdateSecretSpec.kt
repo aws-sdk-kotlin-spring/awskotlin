@@ -2,6 +2,7 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.updateSecret
+import io.github.awskotlin.common.OperationException
 
 /**
  * Configuration receiver for [SecretOperations.update]. The commonly-used description is
@@ -25,7 +26,7 @@ class UpdateSecretSpec internal constructor(
     /**
      * Updates the secret with the configured options.
      *
-     * @throws IllegalStateException if the update response carries no ARN or name.
+     * @throws OperationException if the update response carries no ARN or name.
      */
     internal suspend fun execute(): UpdateSecretResult {
         val response = client.updateSecret {
@@ -36,8 +37,8 @@ class UpdateSecretSpec internal constructor(
             this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
         }
         return UpdateSecretResult(
-            arn = response.arn ?: throw IllegalStateException("UpdateSecret returned no ARN for $secretId"),
-            name = response.name ?: throw IllegalStateException("UpdateSecret returned no name for $secretId"),
+            arn = response.arn ?: throw OperationException("UpdateSecret returned no ARN for $secretId"),
+            name = response.name ?: throw OperationException("UpdateSecret returned no name for $secretId"),
             versionId = response.versionId,
         )
     }

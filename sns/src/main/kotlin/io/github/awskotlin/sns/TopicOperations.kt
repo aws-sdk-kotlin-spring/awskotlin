@@ -10,7 +10,7 @@ import aws.sdk.kotlin.services.sns.deleteTopic
  * [publish] and [subscribe] are direct suspend terminals that accept an optional
  * trailing configuration lambda for rich options. All operations propagate SDK
  * exceptions unchanged; an unresolvable topic name throws
- * [SnsTopicNotFoundException].
+ * [TopicNotFoundException].
  */
 class TopicOperations internal constructor(
     private val client: SnsClient,

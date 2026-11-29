@@ -8,6 +8,7 @@ import aws.sdk.kotlin.services.sqs.model.GetQueueAttributesResponse
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.model.SetQueueAttributesRequest
 import aws.sdk.kotlin.services.sqs.model.SetQueueAttributesResponse
+import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -95,9 +96,9 @@ class SnsSqsFanOutTest {
     @Test
     fun `createTopic failure propagates`() = runTest {
         coEvery { sns.createTopic("notifications", any()) } throws
-            IllegalStateException("CreateTopic returned no topicArn for notifications")
+            OperationException("CreateTopic returned no topicArn for notifications")
 
-        shouldThrow<IllegalStateException> {
+        shouldThrow<OperationException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }
@@ -107,7 +108,7 @@ class SnsSqsFanOutTest {
         coEvery { sns.createTopic("notifications", any()) } returns topicArn
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns CreateQueueResponse { }
 
-        shouldThrow<IllegalStateException> {
+        shouldThrow<OperationException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }
@@ -120,7 +121,7 @@ class SnsSqsFanOutTest {
         coEvery { sqsClient.getQueueAttributes(capture(getQueueAttributesRequest)) } returns
             GetQueueAttributesResponse { }
 
-        shouldThrow<IllegalStateException> {
+        shouldThrow<OperationException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }

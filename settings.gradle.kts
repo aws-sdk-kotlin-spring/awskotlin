@@ -4,6 +4,7 @@ plugins {
 }
 
 rootProject.name = "awskotlin"
+include("common")
 include("core")
 include("s3")
 include("secrets-manager")

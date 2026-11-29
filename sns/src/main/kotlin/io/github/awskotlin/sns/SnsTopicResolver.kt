@@ -32,6 +32,6 @@ class SnsTopicResolver(private val client: SnsClient) {
             if (match != null) return match
             nextToken = response.nextToken
         } while (nextToken != null)
-        throw SnsTopicNotFoundException(name)
+        throw TopicNotFoundException(name)
     }
 }

@@ -1,9 +1,9 @@
 package io.github.awskotlin.sqs.listener
 
+import io.github.awskotlin.sqs.QueueNotFoundException
 import io.github.awskotlin.sqs.QueueOperations
 import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsMessage
-import io.github.awskotlin.sqs.SqsQueueNotFoundException
 import io.github.awskotlin.sqs.SqsQueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
 import io.kotest.assertions.throwables.shouldThrow
@@ -99,11 +99,11 @@ class SqsListenerAnnotationRegistrarTest {
     fun `missing queue fails registrar startup`() = runTest {
         stubQueue("a", urlA)
         stubQueue("c", urlC)
-        coEvery { resolver.resolve("b") } throws SqsQueueNotFoundException("b")
+        coEvery { resolver.resolve("b") } throws QueueNotFoundException("b")
         val registrar = SqsListenerAnnotationRegistrar(template, resolver, scope = this)
         registrar.postProcessAfterInitialization(AnnotatedBean(), "listener")
 
-        shouldThrow<SqsQueueNotFoundException> { registrar.start() }
+        shouldThrow<QueueNotFoundException> { registrar.start() }
 
         registrar.isRunning shouldBe false
         registrar.stop()

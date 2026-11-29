@@ -5,6 +5,7 @@ import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.getQueueAttributes
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.setQueueAttributes
+import io.github.awskotlin.common.OperationException
 
 /**
  * Developer-supplied descriptor of an SNS -> SQS fan-out bridge: a topic name and a queue
@@ -35,12 +36,12 @@ class SnsSqsFanOutResult(
 suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut,): SnsSqsFanOutResult {
     val topicArn = sns.createTopic(fanOut.topic)
     val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
-        ?: throw IllegalStateException("CreateQueue returned no queueUrl for ${fanOut.queue}")
+        ?: throw OperationException("CreateQueue returned no queueUrl for ${fanOut.queue}")
     val queueArn = sqsClient.getQueueAttributes {
         this.queueUrl = queueUrl
         attributeNames = listOf(QueueAttributeName.QueueArn)
     }.attributes?.get(QueueAttributeName.QueueArn)
-        ?: throw IllegalStateException("GetQueueAttributes returned no QueueArn for $queueUrl")
+        ?: throw OperationException("GetQueueAttributes returned no QueueArn for $queueUrl")
     sqsClient.setQueueAttributes {
         this.queueUrl = queueUrl
         attributes = mapOf(QueueAttributeName.Policy to fanOutSendPolicy(topicArn, queueArn))

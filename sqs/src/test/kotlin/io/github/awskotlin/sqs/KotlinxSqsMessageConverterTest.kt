@@ -38,30 +38,30 @@ class KotlinxSqsMessageConverterTest {
     }
 
     @Test
-    fun `serialization failure throws SqsMessageConversionException`() {
+    fun `serialization failure throws MessageConversionException`() {
         val cyclic = mutableListOf<Any>()
         cyclic.add(cyclic)
-        val thrown = shouldThrow<SqsMessageConversionException> { converter.toBody(cyclic) }
+        val thrown = shouldThrow<MessageConversionException> { converter.toBody(cyclic) }
         // Star-projected generic payloads fail serializer lookup with IllegalArgumentException
         // (SerializationException, its subclass, is used for other serialization errors).
         thrown.cause.shouldBeInstanceOf<IllegalArgumentException>()
     }
 
     @Test
-    fun `non-serializable payload throws SqsMessageConversionException`() {
-        val thrown = shouldThrow<SqsMessageConversionException> { converter.toBody(NotSerializable("x")) }
+    fun `non-serializable payload throws MessageConversionException`() {
+        val thrown = shouldThrow<MessageConversionException> { converter.toBody(NotSerializable("x")) }
         thrown.cause.shouldBeInstanceOf<SerializationException>()
     }
 
     @Test
-    fun `deserialization failure throws SqsMessageConversionException`() {
-        val thrown = shouldThrow<SqsMessageConversionException> { converter.fromBody("{not json", Order::class.java) }
+    fun `deserialization failure throws MessageConversionException`() {
+        val thrown = shouldThrow<MessageConversionException> { converter.fromBody("{not json", Order::class.java) }
         thrown.cause.shouldBeInstanceOf<SerializationException>()
     }
 
     @Test
-    fun `null JSON body throws SqsMessageConversionException`() {
-        shouldThrow<SqsMessageConversionException> { converter.fromBody("null", Order::class.java) }
+    fun `null JSON body throws MessageConversionException`() {
+        shouldThrow<MessageConversionException> { converter.fromBody("null", Order::class.java) }
     }
 }
 

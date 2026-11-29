@@ -18,9 +18,11 @@ class SqsTemplate(
         QueueOperations(client, converter, queueResolver, queueNameOrUrl)
 
     /**
-     * Returns accumulating options for creating a queue named [queueName]; options are
-     * chained methods and the suspend terminal [CreateQueueSpec.send] creates the queue.
-     * Creation is idempotent when the queue already exists with identical attributes.
+     * Creates a queue named [queueName]; options are set with the option methods in the
+     * optional trailing [configure] lambda ([CreateQueueSpec] receiver). A direct suspend
+     * terminal that returns the create result with the queue URL. Creation is idempotent
+     * when the queue already exists with identical attributes.
      */
-    fun createQueue(queueName: String): CreateQueueSpec = CreateQueueSpec(client, queueName)
+    suspend fun createQueue(queueName: String, configure: CreateQueueSpec.() -> Unit = {},): CreateQueueResult =
+        CreateQueueSpec(client, queueName).apply(configure).execute()
 }

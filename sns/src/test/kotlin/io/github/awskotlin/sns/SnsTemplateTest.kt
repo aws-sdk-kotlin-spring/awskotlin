@@ -37,7 +37,7 @@ class SnsTemplateTest {
         val request = slot<PublishRequest>()
         coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-1" }
 
-        val result = template.topic(topicArn).publish("hello").subject("greeting").send()
+        val result = template.topic(topicArn).publish("hello") { subject("greeting") }
 
         result shouldBe PublishResult(messageId = "msg-1", sequenceNumber = null)
         request.captured.topicArn shouldBe topicArn
@@ -50,7 +50,7 @@ class SnsTemplateTest {
         val request = slot<PublishRequest>()
         coEvery { client.publish(capture(request)) } returns PublishResponse { }
 
-        template.topic(topicArn).publish("hello").send()
+        template.topic(topicArn).publish("hello")
 
         request.captured.topicArn shouldBe topicArn
         request.captured.message shouldBe "hello"
@@ -72,10 +72,10 @@ class SnsTemplateTest {
                     }
             )
 
-        template.topic(topicArn).publish("hello")
-            .messageStructure("json")
-            .messageAttributes(attributes)
-            .send()
+        template.topic(topicArn).publish("hello") {
+            messageStructure("json")
+            messageAttributes(attributes)
+        }
 
         request.captured.messageStructure shouldBe "json"
         request.captured.messageAttributes shouldBe attributes
@@ -90,7 +90,7 @@ class SnsTemplateTest {
         val request = slot<PublishRequest>()
         coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-1" }
 
-        template.topic("my-topic").publish("hello").send()
+        template.topic("my-topic").publish("hello")
 
         request.captured.topicArn shouldBe topicArn
     }
@@ -99,7 +99,7 @@ class SnsTemplateTest {
     fun `publish with unresolvable topic name throws SnsTopicNotFoundException without a publish call`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
 
-        val thrown = shouldThrow<SnsTopicNotFoundException> { template.topic("missing").publish("hello").send() }
+        val thrown = shouldThrow<SnsTopicNotFoundException> { template.topic("missing").publish("hello") }
 
         thrown.message shouldBe "Topic not found: missing"
         coVerify(exactly = 0) { client.publish(any<PublishRequest>()) }
@@ -127,7 +127,7 @@ class SnsTemplateTest {
         val request = slot<PublishRequest>()
         coEvery { client.publish(capture(request)) } returns PublishResponse { }
 
-        template.topic("my-topic").publish("hello").send()
+        template.topic("my-topic").publish("hello")
 
         request.captured.topicArn shouldBe topicArn
         requests[1].nextToken shouldBe "token-1"
@@ -139,7 +139,7 @@ class SnsTemplateTest {
         val subArn = "arn:aws:sns:us-east-1:123456789012:my-topic:sub-1"
         coEvery { client.subscribe(capture(request)) } returns SubscribeResponse { subscriptionArn = subArn }
 
-        val result = template.topic(topicArn).subscribe("email", "user@example.com").send()
+        val result = template.topic(topicArn).subscribe("email", "user@example.com")
 
         result shouldBe subArn
         request.captured.topicArn shouldBe topicArn
@@ -153,10 +153,10 @@ class SnsTemplateTest {
         coEvery { client.subscribe(capture(request)) } returns SubscribeResponse { subscriptionArn = "sub" }
         val filterAttributes = mapOf("FilterPolicy" to """{"eventType":["order.created"]}""")
 
-        template.topic(topicArn).subscribe("sqs", "arn:aws:sqs:us-east-1:123456789012:my-queue")
-            .attributes(filterAttributes)
-            .returnSubscriptionArn(true)
-            .send()
+        template.topic(topicArn).subscribe("sqs", "arn:aws:sqs:us-east-1:123456789012:my-queue") {
+            attributes(filterAttributes)
+            returnSubscriptionArn(true)
+        }
 
         request.captured.attributes shouldBe filterAttributes
         request.captured.returnSubscriptionArn shouldBe true
@@ -167,7 +167,7 @@ class SnsTemplateTest {
         val request = slot<SubscribeRequest>()
         coEvery { client.subscribe(capture(request)) } returns SubscribeResponse { subscriptionArn = "sub" }
 
-        template.topic(topicArn).subscribe("email", "user@example.com").send()
+        template.topic(topicArn).subscribe("email", "user@example.com")
 
         request.captured.attributes.shouldBeNull()
         request.captured.returnSubscriptionArn.shouldBeNull()
@@ -178,7 +178,7 @@ class SnsTemplateTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
         shouldThrow<IllegalStateException> {
-            template.topic(topicArn).subscribe("email", "user@example.com").send()
+            template.topic(topicArn).subscribe("email", "user@example.com")
         }
     }
 
@@ -208,7 +208,7 @@ class SnsTemplateTest {
         val failure = NotFoundException { message = "topic not found" }
         coEvery { client.publish(any<PublishRequest>()) } throws failure
 
-        val thrown = shouldThrow<NotFoundException> { template.topic(topicArn).publish("hello").send() }
+        val thrown = shouldThrow<NotFoundException> { template.topic(topicArn).publish("hello") }
         thrown shouldBe failure
     }
 
@@ -219,7 +219,7 @@ class SnsTemplateTest {
 
         val thrown =
             shouldThrow<SnsException> {
-                template.topic(topicArn).subscribe("email", "user@example.com").send()
+                template.topic(topicArn).subscribe("email", "user@example.com")
             }
         thrown shouldBe failure
     }
@@ -230,7 +230,7 @@ class SnsTemplateTest {
         val arn = topicArn
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
 
-        template.createTopic("my-topic").send() shouldBe arn
+        template.createTopic("my-topic") shouldBe arn
 
         request.captured.name shouldBe "my-topic"
         request.captured.attributes.shouldBeNull()
@@ -243,7 +243,7 @@ class SnsTemplateTest {
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
         val fifoAttributes = mapOf("FifoTopic" to "true")
 
-        template.createTopic("my-topic.fifo").attributes(fifoAttributes).send()
+        template.createTopic("my-topic.fifo") { attributes(fifoAttributes) }
 
         request.captured.attributes shouldBe fifoAttributes
     }
@@ -252,7 +252,7 @@ class SnsTemplateTest {
     fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<IllegalStateException> { template.createTopic("my-topic").send() }
+        shouldThrow<IllegalStateException> { template.createTopic("my-topic") }
     }
 
     @Test
@@ -260,7 +260,7 @@ class SnsTemplateTest {
         val failure = SnsException("access denied")
         coEvery { client.createTopic(any<CreateTopicRequest>()) } throws failure
 
-        val thrown = shouldThrow<SnsException> { template.createTopic("my-topic").send() }
+        val thrown = shouldThrow<SnsException> { template.createTopic("my-topic") }
         thrown shouldBe failure
     }
 }

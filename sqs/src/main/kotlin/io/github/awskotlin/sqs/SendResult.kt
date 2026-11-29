@@ -1,6 +1,6 @@
 package io.github.awskotlin.sqs
 
-/** Result of sending a message via [QueueOperations.message]. */
+/** Result of sending a message via [QueueOperations.send]. */
 data class SendResult(
     /** The message id assigned by SQS. */
     val messageId: String?,

@@ -6,8 +6,9 @@ import aws.sdk.kotlin.services.s3.model.StorageClass
 import aws.smithy.kotlin.runtime.time.toJvmInstant
 
 /**
- * Accumulating options for a copy created by [ObjectOperations.copyTo]. Options accumulate
- * fluently; the suspend terminal [send] performs the request. SDK exceptions propagate unchanged.
+ * Configuration receiver for [ObjectOperations.copyTo]. Options are set by calling the
+ * option methods inside the copy configuration lambda; the internal terminal [execute]
+ * performs the request. SDK exceptions propagate unchanged.
  *
  * The copy source is sent as `bucket/key`; keys that need URL encoding require the raw
  * `S3Client` instead.
@@ -22,13 +23,17 @@ class CopyObjectSpec internal constructor(
     private var metadata: Map<String, String>? = null
 
     /** Sets the storage class of the copied object. */
-    fun storageClass(storageClass: StorageClass): CopyObjectSpec = apply { this.storageClass = storageClass }
+    fun storageClass(storageClass: StorageClass) {
+        this.storageClass = storageClass
+    }
 
     /** Sets user-defined metadata stored on the copied object. */
-    fun metadata(values: Map<String, String>): CopyObjectSpec = apply { metadata = values }
+    fun metadata(values: Map<String, String>) {
+        metadata = values
+    }
 
     /** Copies the object with the configured options. */
-    suspend fun send(): CopyObjectResult {
+    internal suspend fun execute(): CopyObjectResult {
         val response = client.copyObject {
             bucket = this@CopyObjectSpec.bucket
             key = this@CopyObjectSpec.destinationKey

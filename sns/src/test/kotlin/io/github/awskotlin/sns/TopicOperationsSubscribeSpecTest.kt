@@ -30,7 +30,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        val result = template.topic(topicArn).subscribe("sqs", queueArn).rawMessageDelivery(false).send()
+        val result = template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(false) }
 
         result shouldBe subArn
         subscribeRequest.captured.topicArn shouldBe topicArn
@@ -48,7 +48,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        template.topic(topicArn).subscribe("sqs", queueArn).rawMessageDelivery(true).send()
+        template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(true) }
 
         attributesRequest.captured.subscriptionArn shouldBe subArn
         attributesRequest.captured.attributeName shouldBe "RawMessageDelivery"
@@ -59,7 +59,7 @@ class TopicOperationsSubscribeSpecTest {
     fun `subscribe without rawMessageDelivery does not touch subscription attributes`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { subscriptionArn = subArn }
 
-        val result = template.topic(topicArn).subscribe("sqs", queueArn).send()
+        val result = template.topic(topicArn).subscribe("sqs", queueArn)
 
         result shouldBe subArn
         coVerify(exactly = 0) { client.setSubscriptionAttributes(any<SetSubscriptionAttributesRequest>()) }
@@ -71,7 +71,7 @@ class TopicOperationsSubscribeSpecTest {
 
         val thrown =
             shouldThrow<IllegalStateException> {
-                template.topic(topicArn).subscribe("sqs", queueArn).rawMessageDelivery(false).send()
+                template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(false) }
             }
 
         thrown.message.shouldContain(queueArn)

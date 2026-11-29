@@ -5,9 +5,9 @@ import aws.sdk.kotlin.services.secretsmanager.deleteSecret
 import aws.smithy.kotlin.runtime.time.toJvmInstant
 
 /**
- * Accumulating options for a secret deletion created by [SecretOperations.delete]. Options
- * are chained methods; the suspend terminal [send] deletes the secret and maps the
- * response to a [DeleteSecretResult]. SDK exceptions propagate unchanged.
+ * Configuration receiver for [SecretOperations.delete]. Options are set by calling the
+ * option methods inside the delete configuration lambda; the internal terminal
+ * [execute] sends the request and propagates SDK exceptions unchanged.
  */
 class DeleteSecretSpec internal constructor(private val client: SecretsManagerClient, private val secretId: String,) {
     private var forceDeleteWithoutRecovery: Boolean = false
@@ -17,7 +17,7 @@ class DeleteSecretSpec internal constructor(private val client: SecretsManagerCl
      * Deletes the secret immediately without a recovery window. Mutually exclusive with
      * [recoveryWindowInDays].
      */
-    fun forceDeleteWithoutRecovery(force: Boolean = true): DeleteSecretSpec = apply {
+    fun forceDeleteWithoutRecovery(force: Boolean = true) {
         forceDeleteWithoutRecovery = force
     }
 
@@ -25,10 +25,12 @@ class DeleteSecretSpec internal constructor(private val client: SecretsManagerCl
      * Sets the recovery window (in days) during which the secret can be restored.
      * Mutually exclusive with [forceDeleteWithoutRecovery].
      */
-    fun recoveryWindowInDays(days: Int): DeleteSecretSpec = apply { recoveryWindowInDays = days }
+    fun recoveryWindowInDays(days: Int) {
+        recoveryWindowInDays = days
+    }
 
     /** Deletes the secret with the configured options. */
-    suspend fun send(): DeleteSecretResult {
+    internal suspend fun execute(): DeleteSecretResult {
         val response = client.deleteSecret {
             secretId = this@DeleteSecretSpec.secretId
             this.forceDeleteWithoutRecovery = this@DeleteSecretSpec.forceDeleteWithoutRecovery

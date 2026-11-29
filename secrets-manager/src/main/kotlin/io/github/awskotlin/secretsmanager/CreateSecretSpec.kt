@@ -4,9 +4,9 @@ import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.createSecret
 
 /**
- * Accumulating options for a secret creation created by [SecretOperations.create]. Options
- * are chained methods; the suspend terminal [send] creates the secret and maps the
- * response to a [CreateSecretResult]. SDK exceptions propagate unchanged.
+ * Configuration receiver for [SecretOperations.create]. Options are set by calling the
+ * option methods inside the create configuration lambda; the internal terminal
+ * [execute] sends the request and propagates SDK exceptions unchanged.
  */
 class CreateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
@@ -18,20 +18,26 @@ class CreateSecretSpec internal constructor(
     private var forceOverwriteReplicaSecret: Boolean? = null
 
     /** Sets the secret description. */
-    fun description(description: String): CreateSecretSpec = apply { this.description = description }
+    fun description(description: String) {
+        this.description = description
+    }
 
     /** Sets the KMS key used to encrypt the secret. */
-    fun kmsKeyId(kmsKeyId: String): CreateSecretSpec = apply { this.kmsKeyId = kmsKeyId }
+    fun kmsKeyId(kmsKeyId: String) {
+        this.kmsKeyId = kmsKeyId
+    }
 
     /** Allows overwriting an existing replica secret; when unset the SDK default (false) applies. */
-    fun forceOverwriteReplicaSecret(force: Boolean): CreateSecretSpec = apply { forceOverwriteReplicaSecret = force }
+    fun forceOverwriteReplicaSecret(force: Boolean) {
+        forceOverwriteReplicaSecret = force
+    }
 
     /**
      * Creates the secret with the configured options.
      *
      * @throws IllegalStateException if the create response carries no ARN or name.
      */
-    suspend fun send(): CreateSecretResult {
+    internal suspend fun execute(): CreateSecretResult {
         val response = client.createSecret {
             name = this@CreateSecretSpec.secretId
             secretString = secretValue

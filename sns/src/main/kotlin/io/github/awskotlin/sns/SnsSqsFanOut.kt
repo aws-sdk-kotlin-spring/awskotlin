@@ -33,7 +33,7 @@ class SnsSqsFanOutResult(
  * this topic via an `aws:SourceArn` condition.
  */
 suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut,): SnsSqsFanOutResult {
-    val topicArn = sns.createTopic(fanOut.topic).send()
+    val topicArn = sns.createTopic(fanOut.topic)
     val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
         ?: throw IllegalStateException("CreateQueue returned no queueUrl for ${fanOut.queue}")
     val queueArn = sqsClient.getQueueAttributes {
@@ -45,9 +45,9 @@ suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOu
         this.queueUrl = queueUrl
         attributes = mapOf(QueueAttributeName.Policy to fanOutSendPolicy(topicArn, queueArn))
     }
-    val subscriptionArn = sns.topic(topicArn).subscribe("sqs", queueArn)
-        .rawMessageDelivery(fanOut.rawMessageDelivery)
-        .send()
+    val subscriptionArn = sns.topic(topicArn).subscribe("sqs", queueArn) {
+        rawMessageDelivery(fanOut.rawMessageDelivery)
+    }
     return SnsSqsFanOutResult(topicArn, queueUrl, queueArn, subscriptionArn)
 }
 

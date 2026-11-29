@@ -5,9 +5,9 @@ import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 
 /**
- * Accumulating options for a queue creation created by [SqsTemplate.createQueue].
- * Options are chained methods; the suspend terminal [send] creates the queue and
- * maps the response to a [CreateQueueResult].
+ * Configuration receiver for [SqsTemplate.createQueue]. Options are set by calling the
+ * option methods inside the create configuration lambda; the internal terminal
+ * [execute] creates the queue and returns its URL in [CreateQueueResult.queueUrl].
  *
  * Creation is idempotent when the queue already exists with identical attributes.
  * SDK errors are mapped to typed template errors with the original cause preserved.
@@ -17,15 +17,17 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
     private var tags: Map<String, String>? = null
 
     /** Sets queue attributes sent with the create request (for example `VisibilityTimeout`). */
-    fun attributes(attributes: Map<QueueAttributeName, String>): CreateQueueSpec = apply {
+    fun attributes(attributes: Map<QueueAttributeName, String>) {
         this.attributes = attributes
     }
 
     /** Sets tags applied to the queue on creation. */
-    fun tags(tags: Map<String, String>): CreateQueueSpec = apply { this.tags = tags }
+    fun tags(tags: Map<String, String>) {
+        this.tags = tags
+    }
 
     /** Creates the queue with the configured options. */
-    suspend fun send(): CreateQueueResult {
+    internal suspend fun execute(): CreateQueueResult {
         val response = mapSqsSdkErrors(queueName, "create queue") {
             client.createQueue {
                 queueName = this@CreateQueueSpec.queueName

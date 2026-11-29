@@ -17,10 +17,12 @@ class SnsTemplate(
     fun topic(topicNameOrArn: String): TopicOperations = TopicOperations(client, topicResolver, topicNameOrArn)
 
     /**
-     * Returns accumulating options for creating a topic named [name]. The suspend terminal
-     * [CreateTopicSpec.send] creates the topic and returns its ARN. Creation is idempotent.
+     * Creates a topic named [name]; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([CreateTopicSpec] receiver). A direct suspend
+     * terminal that returns the topic ARN. Creation is idempotent.
      */
-    fun createTopic(name: String): CreateTopicSpec = CreateTopicSpec(client, name)
+    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {},): String =
+        CreateTopicSpec(client, name).apply(configure).execute()
 
     /** Cancels the subscription identified by [subscriptionArn]. */
     suspend fun unsubscribe(subscriptionArn: String) {

@@ -5,9 +5,10 @@ import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 /**
  * Secret-scoped Secrets Manager operations. Created via [SecretsManagerTemplate.secret].
  *
- * [get], [create], [update] and [delete] return accumulating specs whose options are
- * chained methods; their terminals ([GetSecretSpec.string]/[GetSecretSpec.bytes] or
- * `send()`) perform the request. SDK exceptions propagate unchanged.
+ * [get] returns a spec for reading; its terminals [GetSecretSpec.string] and
+ * [GetSecretSpec.bytes] perform the request. [create], [update] and [delete] are direct
+ * suspend terminals that accept an optional trailing configuration lambda for rich
+ * options. SDK exceptions propagate unchanged.
  */
 class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String,) {
     /**
@@ -17,17 +18,26 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
     fun get(): GetSecretSpec = GetSecretSpec(client, secretId)
 
     /**
-     * Returns accumulating options for creating a new secret named [secretId] with the given
-     * [secretValue]. No request is made until [CreateSecretSpec.send].
+     * Creates a new secret named [secretId] with the given [secretValue]; options are set by
+     * calling the option methods in the optional trailing [configure] lambda
+     * ([CreateSecretSpec] receiver). A direct suspend terminal that returns the create result.
      */
-    fun create(secretValue: String): CreateSecretSpec = CreateSecretSpec(client, secretId, secretValue)
+    suspend fun create(secretValue: String, configure: CreateSecretSpec.() -> Unit = {},): CreateSecretResult =
+        CreateSecretSpec(client, secretId, secretValue).apply(configure).execute()
 
     /**
-     * Returns accumulating options for updating the value of the existing secret [secretId] to
-     * [secretValue]. No request is made until [UpdateSecretSpec.send].
+     * Updates the value of the existing secret [secretId] to [secretValue]; options are set
+     * by calling the option methods in the optional trailing [configure] lambda
+     * ([UpdateSecretSpec] receiver). A direct suspend terminal that returns the update result.
      */
-    fun update(secretValue: String): UpdateSecretSpec = UpdateSecretSpec(client, secretId, secretValue)
+    suspend fun update(secretValue: String, configure: UpdateSecretSpec.() -> Unit = {},): UpdateSecretResult =
+        UpdateSecretSpec(client, secretId, secretValue).apply(configure).execute()
 
-    /** Returns accumulating options for deleting the secret [secretId]. No request is made until [DeleteSecretSpec.send]. */
-    fun delete(): DeleteSecretSpec = DeleteSecretSpec(client, secretId)
+    /**
+     * Deletes the secret [secretId]; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([DeleteSecretSpec] receiver). A direct suspend
+     * terminal that returns the delete result.
+     */
+    suspend fun delete(configure: DeleteSecretSpec.() -> Unit = {}): DeleteSecretResult =
+        DeleteSecretSpec(client, secretId).apply(configure).execute()
 }

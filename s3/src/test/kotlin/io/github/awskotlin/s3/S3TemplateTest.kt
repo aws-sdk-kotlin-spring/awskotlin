@@ -215,7 +215,7 @@ class S3TemplateTest {
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { eTag = "etag-1" }
 
         val result = template.bucket("test-bucket").objectAt("greeting.txt")
-            .put("hello").contentType("text/plain").send()
+            .put("hello") { contentType("text/plain") }
 
         result shouldBe PutObjectResult(eTag = "etag-1", versionId = null)
         request.captured.bucket shouldBe "test-bucket"
@@ -230,7 +230,7 @@ class S3TemplateTest {
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { }
         val bytes = byteArrayOf(1, 2, 3)
 
-        template.bucket("test-bucket").objectAt("data.bin").put(bytes).send()
+        template.bucket("test-bucket").objectAt("data.bin").put(bytes)
 
         request.captured.body?.toByteArray() shouldBe bytes
     }
@@ -240,7 +240,7 @@ class S3TemplateTest {
         val request = slot<PutObjectRequest>()
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").put("hello").send()
+        template.bucket("test-bucket").objectAt("greeting.txt").put("hello")
 
         request.captured.contentType.shouldBeNull()
         request.captured.metadata.shouldBeNull()
@@ -254,10 +254,10 @@ class S3TemplateTest {
         val metadata = mapOf("owner" to "team-a", "purpose" to "demo")
 
         template.bucket("test-bucket").objectAt("greeting.txt")
-            .put("hello")
-            .metadata(metadata)
-            .storageClass(StorageClass.StandardIa)
-            .send()
+            .put("hello") {
+                metadata(metadata)
+                storageClass(StorageClass.StandardIa)
+            }
 
         request.captured.metadata shouldBe metadata
         request.captured.storageClass shouldBe StorageClass.StandardIa
@@ -272,9 +272,8 @@ class S3TemplateTest {
                 versionId = "v-9"
             }
 
-        val result = template.bucket("test-bucket").objectAt("src.txt").copyTo("dst.txt")
-            .storageClass(StorageClass.StandardIa)
-            .send()
+        val result = template.bucket("test-bucket").objectAt("src.txt")
+            .copyTo("dst.txt") { storageClass(StorageClass.StandardIa) }
 
         result shouldBe CopyObjectResult(lastModified = null, eTag = "etag-2", versionId = "v-9")
         request.captured.bucket shouldBe "test-bucket"
@@ -428,11 +427,8 @@ class S3TemplateTest {
 
         val listSpec = bucket.listObjects("docs/").maxKeys(10)
         val getSpec = bucket.objectAt("greeting.txt").get("bytes=0-4")
-        val putSpec = bucket.objectAt("greeting.txt").put("hello").contentType("text/plain")
-
         listSpec.delimiter("/")
         getSpec.versionId("v-1")
-        putSpec.storageClass(StorageClass.StandardIa)
 
         coVerify(exactly = 0) { client.listObjectsV2(any<ListObjectsV2Request>()) }
         coVerify(exactly = 0) {

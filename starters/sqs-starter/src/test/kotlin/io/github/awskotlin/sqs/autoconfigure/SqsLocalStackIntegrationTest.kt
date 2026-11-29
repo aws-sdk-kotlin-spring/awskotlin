@@ -89,7 +89,7 @@ class SqsLocalStackIntegrationTest {
     fun `template send and AUTO receive round trip deletes the message`() = runBlocking<Unit> {
         val queue = newQueue()
         val operations = template.queue(queue)
-        operations.message("hello-auto").send()
+        operations.send("hello-auto")
 
         val received = operations.receive(String::class.java).timeout(10.seconds).singleOrNull()
         received.shouldNotBeNull().payload shouldBe "hello-auto"
@@ -102,7 +102,7 @@ class SqsLocalStackIntegrationTest {
     fun `manual acknowledge deletes and reject makes the message visible again`() = runBlocking<Unit> {
         val queue = newQueue()
         val operations = template.queue(queue)
-        operations.message("hello-manual").send()
+        operations.send("hello-manual")
 
         val first = operations.receive(String::class.java)
             .timeout(10.seconds)
@@ -131,7 +131,7 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(AutoAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.queue(AUTO_ACK_QUEUE).message("hello-listener").send() }
+            runBlocking { springTemplate.queue(AUTO_ACK_QUEUE).send("hello-listener") }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-listener") }
 
             // No Acknowledge parameter: the container deleted the message after invocation.
@@ -149,7 +149,7 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(ManualAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.queue(MANUAL_ACK_QUEUE).message("hello-manual-listener").send() }
+            runBlocking { springTemplate.queue(MANUAL_ACK_QUEUE).send("hello-manual-listener") }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-manual-listener") }
 
             // Acknowledge.accept() deleted the message; nothing is redelivered.

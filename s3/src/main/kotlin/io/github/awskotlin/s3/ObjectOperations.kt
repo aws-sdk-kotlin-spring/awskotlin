@@ -26,36 +26,52 @@ class ObjectOperations internal constructor(
     private val key: String,
 ) {
     /**
-     * Uploads the UTF-8 [body]; options are set by calling the option methods in the
-     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
-     * terminal that returns the put result.
+     * Uploads the UTF-8 [body]; the commonly-used [contentType] is a direct parameter, and
+     * the remaining options are set by calling the option methods in the optional trailing
+     * [configure] lambda ([PutObjectSpec] receiver). A direct suspend terminal that returns
+     * the put result.
      */
-    suspend fun put(body: String, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
-        put(ByteStream.fromString(body), configure)
+    suspend fun put(
+        body: String,
+        contentType: String? = null,
+        configure: PutObjectSpec.() -> Unit = {}
+    ): PutObjectResult = put(ByteStream.fromString(body), contentType, configure)
 
     /**
-     * Uploads the raw [body]; options are set by calling the option methods in the
-     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
-     * terminal that returns the put result.
+     * Uploads the raw [body]; the commonly-used [contentType] is a direct parameter, and
+     * the remaining options are set by calling the option methods in the optional trailing
+     * [configure] lambda ([PutObjectSpec] receiver). A direct suspend terminal that returns
+     * the put result.
      */
-    suspend fun put(body: ByteArray, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
-        put(ByteStream.fromBytes(body), configure)
+    suspend fun put(
+        body: ByteArray,
+        contentType: String? = null,
+        configure: PutObjectSpec.() -> Unit = {},
+    ): PutObjectResult = put(ByteStream.fromBytes(body), contentType, configure)
 
     /**
-     * Uploads the file at [path]; options are set by calling the option methods in the
-     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
-     * terminal that returns the put result.
-     */
-    suspend fun put(body: Path, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
-        put(ByteStream.fromBytes(body.readBytes()), configure)
-
-    /**
-     * Uploads [body]; options are set by calling the option methods in the optional
+     * Uploads the file at [path]; the commonly-used [contentType] is a direct parameter,
+     * and the remaining options are set by calling the option methods in the optional
      * trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend terminal
      * that returns the put result.
      */
-    suspend fun put(body: ByteStream, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
-        PutObjectSpec(client, bucket, key, body).apply(configure).execute()
+    suspend fun put(
+        body: Path,
+        contentType: String? = null,
+        configure: PutObjectSpec.() -> Unit = {}
+    ): PutObjectResult = put(ByteStream.fromBytes(body.readBytes()), contentType, configure)
+
+    /**
+     * Uploads [body]; the commonly-used [contentType] is a direct parameter, and the
+     * remaining options are set by calling the option methods in the optional trailing
+     * [configure] lambda ([PutObjectSpec] receiver). A direct suspend terminal that returns
+     * the put result.
+     */
+    suspend fun put(
+        body: ByteStream,
+        contentType: String? = null,
+        configure: PutObjectSpec.() -> Unit = {},
+    ): PutObjectResult = PutObjectSpec(client, bucket, key, body, contentType).apply(configure).execute()
 
     /**
      * Returns accumulating options for downloading the object. The frequently-used [range]

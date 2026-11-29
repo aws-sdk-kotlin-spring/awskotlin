@@ -40,7 +40,7 @@ class SnsSqsFanOutInitializerTest {
         coEvery { sqsClient.setQueueAttributes(any<SetQueueAttributesRequest>()) } returns
             SetQueueAttributesResponse { }
         every { sns.topic(topicArn) } returns topicOperations
-        coEvery { topicOperations.subscribe("sqs", queueArn, any()) } returns
+        coEvery { topicOperations.subscribe("sqs", queueArn, any(), any()) } returns
             "arn:aws:sns:us-east-1:000000000000:notifications:sub-1"
 
         val initializer =
@@ -51,7 +51,7 @@ class SnsSqsFanOutInitializerTest {
         coVerify { sqsClient.createQueue(any<CreateQueueRequest>()) }
         coVerify { sqsClient.getQueueAttributes(any<GetQueueAttributesRequest>()) }
         coVerify { sqsClient.setQueueAttributes(any<SetQueueAttributesRequest>()) }
-        coVerify { topicOperations.subscribe("sqs", queueArn, any()) }
+        coVerify { topicOperations.subscribe("sqs", queueArn, any(), any()) }
     }
 
     @Test

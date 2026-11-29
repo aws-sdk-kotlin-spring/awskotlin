@@ -5,9 +5,11 @@ import aws.sdk.kotlin.services.sns.setSubscriptionAttributes
 import aws.sdk.kotlin.services.sns.subscribe
 
 /**
- * Configuration receiver for [TopicOperations.subscribe]. Options are set by calling the
- * option methods inside the subscribe configuration lambda; the internal terminal
- * [execute] sends the request. SDK exceptions are propagated unchanged.
+ * Configuration receiver for [TopicOperations.subscribe]. The commonly-used
+ * rawMessageDelivery option is a direct parameter on [TopicOperations.subscribe]; the
+ * remaining options are set by calling the option methods inside the subscribe
+ * configuration lambda. The internal terminal [execute] sends the request. SDK
+ * exceptions are propagated unchanged.
  */
 class SubscribeSpec internal constructor(
     private val client: SnsClient,
@@ -15,26 +17,10 @@ class SubscribeSpec internal constructor(
     private val topicNameOrArn: String,
     private val protocol: String,
     private val endpoint: String,
+    private val rawMessageDelivery: Boolean?,
 ) {
-    private var rawMessageDelivery: Boolean? = null
     private var attributes: Map<String, String>? = null
     private var returnSubscriptionArn: Boolean? = null
-
-    /**
-     * Sets the subscription's `RawMessageDelivery` attribute after subscribing, for
-     * SNS -> SQS fan-out. When unset, the attribute is not touched.
-     *
-     * With `false` (the SNS default), SQS listeners receive the SNS JSON envelope as a
-     * String body and can call [SnsNotificationParser.parse] to obtain an [SnsNotification].
-     * With `true`, the envelope is bypassed and the queue receives the published message
-     * body unchanged.
-     *
-     * The queue must exist and its policy must allow the topic to send messages to it
-     * (`sqs:SendMessage` with an `aws:SourceArn` condition on this topic).
-     */
-    fun rawMessageDelivery(enabled: Boolean = true) {
-        rawMessageDelivery = enabled
-    }
 
     /** Sets subscription attributes sent with the subscribe request. */
     fun attributes(attributes: Map<String, String>) {

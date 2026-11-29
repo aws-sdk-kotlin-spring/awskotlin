@@ -68,7 +68,7 @@ class SnsSqsFanOutAutoConfigurationTest {
         coEvery { sqsClient.setQueueAttributes(any<SetQueueAttributesRequest>()) } returns
             SetQueueAttributesResponse { }
         every { sns.topic(expectedTopicArn) } returns topicOperations
-        coEvery { topicOperations.subscribe("sqs", expectedQueueArn, any()) } returns "$expectedTopicArn:sub-1"
+        coEvery { topicOperations.subscribe("sqs", expectedQueueArn, any(), any()) } returns "$expectedTopicArn:sub-1"
 
         runner
             .withBean(SnsTemplate::class.java, { sns })
@@ -77,7 +77,7 @@ class SnsSqsFanOutAutoConfigurationTest {
             .run { context ->
                 context.getBeanNamesForType(SnsSqsFanOutInitializer::class.java).size shouldBe 1
                 coVerify { sns.createTopic("t", any()) }
-                coVerify { topicOperations.subscribe("sqs", expectedQueueArn, any()) }
+                coVerify { topicOperations.subscribe("sqs", expectedQueueArn, any(), any()) }
             }
     }
 }

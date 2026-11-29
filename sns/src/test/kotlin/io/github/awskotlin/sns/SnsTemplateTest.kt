@@ -37,7 +37,7 @@ class SnsTemplateTest {
         val request = slot<PublishRequest>()
         coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-1" }
 
-        val result = template.topic(topicArn).publish("hello") { subject("greeting") }
+        val result = template.topic(topicArn).publish("hello", "greeting")
 
         result shouldBe PublishResult(messageId = "msg-1", sequenceNumber = null)
         request.captured.topicArn shouldBe topicArn

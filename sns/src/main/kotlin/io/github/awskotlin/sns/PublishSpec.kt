@@ -5,8 +5,9 @@ import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sns.publish
 
 /**
- * Configuration receiver for [TopicOperations.publish]. Options are set by calling the
- * option methods inside the publish configuration lambda; the internal terminal
+ * Configuration receiver for [TopicOperations.publish]. The commonly-used subject is a
+ * direct parameter on [TopicOperations.publish]; the remaining options are set by calling
+ * the option methods inside the publish configuration lambda. The internal terminal
  * [execute] sends the request. SDK exceptions are propagated unchanged.
  */
 class PublishSpec internal constructor(
@@ -14,15 +15,10 @@ class PublishSpec internal constructor(
     private val topicResolver: SnsTopicResolver,
     private val topicNameOrArn: String,
     private val message: String,
+    private val subject: String?,
 ) {
-    private var subject: String? = null
     private var messageStructure: String? = null
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
-
-    /** Sets the message subject. */
-    fun subject(subject: String) {
-        this.subject = subject
-    }
 
     /** Sets the message structure, for example `json` for per-protocol payloads. */
     fun messageStructure(messageStructure: String) {

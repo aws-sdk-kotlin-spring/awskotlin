@@ -4,23 +4,19 @@ import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.createSecret
 
 /**
- * Configuration receiver for [SecretOperations.create]. Options are set by calling the
- * option methods inside the create configuration lambda; the internal terminal
- * [execute] sends the request and propagates SDK exceptions unchanged.
+ * Configuration receiver for [SecretOperations.create]. The commonly-used description is
+ * a direct parameter on [SecretOperations.create]; the remaining options are set by
+ * calling the option methods inside the create configuration lambda. The internal
+ * terminal [execute] sends the request and propagates SDK exceptions unchanged.
  */
 class CreateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
     private val secretId: String,
     private val secretValue: String,
+    private val description: String?,
 ) {
-    private var description: String? = null
     private var kmsKeyId: String? = null
     private var forceOverwriteReplicaSecret: Boolean? = null
-
-    /** Sets the secret description. */
-    fun description(description: String) {
-        this.description = description
-    }
 
     /** Sets the KMS key used to encrypt the secret. */
     fun kmsKeyId(kmsKeyId: String) {

@@ -45,9 +45,7 @@ suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOu
         this.queueUrl = queueUrl
         attributes = mapOf(QueueAttributeName.Policy to fanOutSendPolicy(topicArn, queueArn))
     }
-    val subscriptionArn = sns.topic(topicArn).subscribe("sqs", queueArn) {
-        rawMessageDelivery(fanOut.rawMessageDelivery)
-    }
+    val subscriptionArn = sns.topic(topicArn).subscribe("sqs", queueArn, fanOut.rawMessageDelivery)
     return SnsSqsFanOutResult(topicArn, queueUrl, queueArn, subscriptionArn)
 }
 

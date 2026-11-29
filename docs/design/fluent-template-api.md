@@ -1,6 +1,6 @@
 # Fluent Template API — Design Doc
 
-Status: accepted (2026-11-29) · Target: 0.2.0
+Status: accepted (2026-11-29) · Version stays 0.1.0-SNAPSHOT (active development)
 
 Makes the `XxxTemplate` APIs uniformly fluent in the style of Spring's `JdbcClient` and
 Spring AMQP 3.3 / Rabbit 4.2 `AmqpClient`:
@@ -377,7 +377,7 @@ carry them.
 
 ## 6. Migration and rollout
 
-- **Version**: 0.1.0-SNAPSHOT → 0.2.0-SNAPSHOT. Pre-1.0, so the break is clean — no
+- **Version**: stays 0.1.0-SNAPSHOT — active development, pre-1.0, so the break is clean — no
   deprecation shims, one release with release notes.
 - **Order**: S3 first (showcase — most churn, all patterns appear), then SQS, SNS, Secrets Manager.
   Each module lands with its LocalStack integration tests updated.

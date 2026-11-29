@@ -17,6 +17,7 @@ import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sns.model.Topic
 import aws.sdk.kotlin.services.sns.model.UnsubscribeRequest
 import aws.sdk.kotlin.services.sns.model.UnsubscribeResponse
+import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -96,10 +97,10 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `publish with unresolvable topic name throws SnsTopicNotFoundException without a publish call`() = runTest {
+    fun `publish with unresolvable topic name throws TopicNotFoundException without a publish call`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
 
-        val thrown = shouldThrow<SnsTopicNotFoundException> { template.topic("missing").publish("hello") }
+        val thrown = shouldThrow<TopicNotFoundException> { template.topic("missing").publish("hello") }
 
         thrown.message shouldBe "Topic not found: missing"
         coVerify(exactly = 0) { client.publish(any<PublishRequest>()) }
@@ -177,7 +178,7 @@ class SnsTemplateTest {
     fun `subscribe without a subscriptionArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
-        shouldThrow<IllegalStateException> {
+        shouldThrow<OperationException> {
             template.topic(topicArn).subscribe("email", "user@example.com")
         }
     }
@@ -252,7 +253,7 @@ class SnsTemplateTest {
     fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<IllegalStateException> { template.createTopic("my-topic") }
+        shouldThrow<OperationException> { template.createTopic("my-topic") }
     }
 
     @Test

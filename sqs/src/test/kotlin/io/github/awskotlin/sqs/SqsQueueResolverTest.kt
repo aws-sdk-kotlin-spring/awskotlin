@@ -4,6 +4,7 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlRequest
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlResponse
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
+import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -54,30 +55,30 @@ class SqsQueueResolverTest {
     }
 
     @Test
-    fun `QueueDoesNotExist maps to SqsQueueNotFoundException with cause`() = runTest {
+    fun `QueueDoesNotExist maps to QueueNotFoundException with cause`() = runTest {
         val failure = QueueDoesNotExist { message = "queue does not exist" }
         coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsQueueNotFoundException> { resolver.resolve("missing") }
+        val thrown = shouldThrow<QueueNotFoundException> { resolver.resolve("missing") }
         thrown.cause shouldBe failure
     }
 
     @Test
-    fun `missing queueUrl in response maps to SqsQueueNotFoundException`() = runTest {
+    fun `missing queueUrl in response maps to QueueNotFoundException`() = runTest {
         coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } returns GetQueueUrlResponse { }
 
-        shouldThrow<SqsQueueNotFoundException> { resolver.resolve("missing") }
+        shouldThrow<QueueNotFoundException> { resolver.resolve("missing") }
     }
 
     @Test
     fun `FIFO queue name is rejected before any SDK call`() = runTest {
-        shouldThrow<SqsOperationException> { resolver.resolve("orders.fifo") }
+        shouldThrow<OperationException> { resolver.resolve("orders.fifo") }
         confirmVerified(client)
     }
 
     @Test
     fun `FIFO queue URL is rejected before any SDK call`() = runTest {
-        shouldThrow<SqsOperationException> { resolver.resolve("$queueUrl.fifo") }
+        shouldThrow<OperationException> { resolver.resolve("$queueUrl.fifo") }
         confirmVerified(client)
     }
 }

@@ -5,8 +5,8 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.createQueue
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
+import io.github.awskotlin.sqs.QueueNotFoundException
 import io.github.awskotlin.sqs.SqsAcknowledgementMode
-import io.github.awskotlin.sqs.SqsQueueNotFoundException
 import io.github.awskotlin.sqs.SqsTemplate
 import io.github.awskotlin.sqs.listener.Acknowledge
 import io.github.awskotlin.sqs.listener.SqsListener
@@ -167,7 +167,7 @@ class SqsLocalStackIntegrationTest {
             val failure = context.startupFailure
             failure.shouldNotBeNull()
             generateSequence(failure) { it.cause }
-                .any { it is SqsQueueNotFoundException } shouldBe true
+                .any { it is QueueNotFoundException } shouldBe true
         }
     }
 

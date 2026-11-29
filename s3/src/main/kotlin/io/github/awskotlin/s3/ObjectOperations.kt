@@ -88,12 +88,19 @@ class ObjectOperations internal constructor(
     suspend fun copyTo(destinationKey: String, configure: CopyObjectSpec.() -> Unit = {},): CopyObjectResult =
         CopyObjectSpec(client, bucket, key, destinationKey).apply(configure).execute()
 
-    /** Deletes the object. */
-    suspend fun delete() {
-        client.deleteObject {
+    /**
+     * Deletes the object and returns the delete result with the `deleteMarker` flag and
+     * `versionId` (populated for versioned buckets).
+     */
+    suspend fun delete(): DeleteObjectResult {
+        val response = client.deleteObject {
             bucket = this@ObjectOperations.bucket
             key = this@ObjectOperations.key
         }
+        return DeleteObjectResult(
+            deleteMarker = response.deleteMarker == true,
+            versionId = response.versionId,
+        )
     }
 
     /**

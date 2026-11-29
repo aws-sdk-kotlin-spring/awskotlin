@@ -328,12 +328,17 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `delete builds DeleteObjectRequest and returns Unit`() = runTest {
+    fun `delete builds DeleteObjectRequest and returns the delete result`() = runTest {
         val request = slot<DeleteObjectRequest>()
-        coEvery { client.deleteObject(capture(request)) } returns DeleteObjectResponse { }
+        coEvery { client.deleteObject(capture(request)) } returns
+            DeleteObjectResponse {
+                deleteMarker = true
+                versionId = "v-1"
+            }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").delete()
+        val result = template.bucket("test-bucket").objectAt("greeting.txt").delete()
 
+        result shouldBe DeleteObjectResult(deleteMarker = true, versionId = "v-1")
         request.captured.bucket shouldBe "test-bucket"
         request.captured.key shouldBe "greeting.txt"
     }

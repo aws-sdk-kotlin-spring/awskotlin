@@ -1,5 +1,6 @@
 package io.github.awskotlin.sqs.listener
 
+import io.github.awskotlin.common.OperationException
 import io.github.awskotlin.sqs.SqsAcknowledgementMode
 import io.github.awskotlin.sqs.SqsMessage
 import io.github.awskotlin.sqs.SqsQueueResolver
@@ -24,8 +25,8 @@ import kotlin.time.Duration.Companion.seconds
  * Polls the endpoint's queues and invokes the listener method for each message.
  *
  * Standard queues only. [start] resolves every queue URL up front — missing queues
- * ([io.github.awskotlin.sqs.SqsQueueNotFoundException]) and FIFO queues
- * ([io.github.awskotlin.sqs.SqsOperationException]) fail startup; nothing is
+ * ([io.github.awskotlin.sqs.QueueNotFoundException]) and FIFO queues
+ * ([io.github.awskotlin.sqs.OperationException]) fail startup; nothing is
  * created implicitly. Each queue gets one long-polling loop in the provided [scope]
  * under a child [SupervisorJob], so [stop] cancels container work without cancelling
  * the external scope. A shared [Semaphore] caps in-flight messages at

@@ -9,6 +9,7 @@ import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
 import aws.sdk.kotlin.services.sqs.model.SqsException
+import io.github.awskotlin.common.OperationException
 import kotlin.time.Duration
 
 /**
@@ -25,9 +26,9 @@ import kotlin.time.Duration
  * request. [url], [exists], [acknowledge] and [reject] execute directly.
  *
  * Modeled SDK errors are mapped to typed template errors with the original cause
- * preserved: `QueueDoesNotExist` becomes [SqsQueueNotFoundException];
+ * preserved: `QueueDoesNotExist` becomes [QueueNotFoundException];
  * `ReceiptHandleIsInvalid`, `MessageNotInflight` and other [SqsException]s become
- * [SqsOperationException].
+ * [OperationException].
  */
 class QueueOperations internal constructor(
     private val client: SqsClient,
@@ -37,7 +38,7 @@ class QueueOperations internal constructor(
 ) {
     /**
      * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
-     * invalid values throw [SqsOperationException]), and the remaining options are set by
+     * invalid values throw [OperationException]), and the remaining options are set by
      * calling the option methods in the optional trailing [configure] lambda ([SendSpec]
      * receiver). A direct suspend terminal that returns the send result.
      */
@@ -60,7 +61,7 @@ class QueueOperations internal constructor(
     suspend fun exists(): Boolean = try {
         queueResolver.resolve(queueNameOrUrl)
         true
-    } catch (e: SqsQueueNotFoundException) {
+    } catch (e: QueueNotFoundException) {
         false
     }
 
@@ -72,7 +73,7 @@ class QueueOperations internal constructor(
 
     /**
      * Deletes the messages in a single batch request. When the SDK reports partial
-     * failures, [SqsOperationException] is thrown naming the failed entries.
+     * failures, [OperationException] is thrown naming the failed entries.
      */
     suspend fun acknowledge(messages: List<SqsMessage<*>>) {
         if (messages.isEmpty()) return
@@ -91,7 +92,7 @@ class QueueOperations internal constructor(
         }
         val failed = response.failed.orEmpty()
         if (failed.isNotEmpty()) {
-            throw SqsOperationException(
+            throw OperationException(
                 "Failed to delete ${failed.size} message(s) on $queueNameOrUrl: " +
                     failed.joinToString { it.message ?: "unknown error" }
             )
@@ -134,11 +135,11 @@ internal suspend fun deleteSqsMessage(
 internal inline fun <R> mapSqsSdkErrors(queueNameOrUrl: String, operation: String, block: () -> R): R = try {
     block()
 } catch (e: QueueDoesNotExist) {
-    throw SqsQueueNotFoundException(queueNameOrUrl, e)
+    throw QueueNotFoundException(queueNameOrUrl, e)
 } catch (e: ReceiptHandleIsInvalid) {
-    throw SqsOperationException("Cannot $operation: receipt handle is invalid or expired", e)
+    throw OperationException("Cannot $operation: receipt handle is invalid or expired", e)
 } catch (e: MessageNotInflight) {
-    throw SqsOperationException("Cannot $operation: message is not in flight", e)
+    throw OperationException("Cannot $operation: message is not in flight", e)
 } catch (e: SqsException) {
-    throw SqsOperationException("Failed to $operation on $queueNameOrUrl", e)
+    throw OperationException("Failed to $operation on $queueNameOrUrl", e)
 }

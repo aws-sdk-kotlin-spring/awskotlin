@@ -8,10 +8,8 @@ import aws.sdk.kotlin.services.sqs.model.GetQueueAttributesResponse
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.model.SetQueueAttributesRequest
 import aws.sdk.kotlin.services.sqs.model.SetQueueAttributesResponse
-import io.github.awskotlin.sns.CreateTopicSpec
 import io.github.awskotlin.sns.SnsSqsFanOut
 import io.github.awskotlin.sns.SnsTemplate
-import io.github.awskotlin.sns.SubscribeSpec
 import io.github.awskotlin.sns.TopicOperations
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -60,12 +58,9 @@ class SnsSqsFanOutAutoConfigurationTest {
         val sns = mockk<SnsTemplate>(relaxed = true)
         val sqsClient = mockk<SqsClient>(relaxed = true)
         val topicOperations = mockk<TopicOperations>()
-        val createTopicSpec = mockk<CreateTopicSpec>()
-        val subscribeSpec = mockk<SubscribeSpec>()
         val expectedTopicArn = "arn:aws:sns:us-east-1:000000000000:t"
         val expectedQueueArn = "arn:aws:sqs:us-east-1:000000000000:q"
-        coEvery { sns.createTopic("t") } returns createTopicSpec
-        coEvery { createTopicSpec.send() } returns expectedTopicArn
+        coEvery { sns.createTopic("t", any()) } returns expectedTopicArn
         coEvery { sqsClient.createQueue(any<CreateQueueRequest>()) } returns
             CreateQueueResponse { queueUrl = "https://sqs.us-east-1.amazonaws.com/000000000000/q" }
         coEvery { sqsClient.getQueueAttributes(any<GetQueueAttributesRequest>()) } returns
@@ -73,9 +68,7 @@ class SnsSqsFanOutAutoConfigurationTest {
         coEvery { sqsClient.setQueueAttributes(any<SetQueueAttributesRequest>()) } returns
             SetQueueAttributesResponse { }
         every { sns.topic(expectedTopicArn) } returns topicOperations
-        coEvery { topicOperations.subscribe("sqs", expectedQueueArn) } returns subscribeSpec
-        every { subscribeSpec.rawMessageDelivery(any()) } returns subscribeSpec
-        coEvery { subscribeSpec.send() } returns "$expectedTopicArn:sub-1"
+        coEvery { topicOperations.subscribe("sqs", expectedQueueArn, any()) } returns "$expectedTopicArn:sub-1"
 
         runner
             .withBean(SnsTemplate::class.java, { sns })
@@ -83,10 +76,8 @@ class SnsSqsFanOutAutoConfigurationTest {
             .withBean(SnsSqsFanOut::class.java, { SnsSqsFanOut("t", "q") })
             .run { context ->
                 context.getBeanNamesForType(SnsSqsFanOutInitializer::class.java).size shouldBe 1
-                coVerify { sns.createTopic("t") }
-                coVerify { createTopicSpec.send() }
-                coVerify { topicOperations.subscribe("sqs", expectedQueueArn) }
-                coVerify { subscribeSpec.send() }
+                coVerify { sns.createTopic("t", any()) }
+                coVerify { topicOperations.subscribe("sqs", expectedQueueArn, any()) }
             }
     }
 }

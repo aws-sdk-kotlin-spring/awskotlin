@@ -76,7 +76,7 @@ class SecretsManagerTemplateTest {
                 versionId = "v-1"
             }
 
-        val result = template.secret("my-secret").create("s3cr3t").send()
+        val result = template.secret("my-secret").create("s3cr3t")
 
         result shouldBe CreateSecretResult(arn = arn, name = "my-secret", versionId = "v-1")
         request.captured.name shouldBe "my-secret"
@@ -96,11 +96,11 @@ class SecretsManagerTemplateTest {
                 name = "my-secret"
             }
 
-        val result = template.secret("my-secret").create("s3cr3t")
-            .description("payments api key")
-            .kmsKeyId("alias/payments")
-            .forceOverwriteReplicaSecret(true)
-            .send()
+        val result = template.secret("my-secret").create("s3cr3t") {
+            description("payments api key")
+            kmsKeyId("alias/payments")
+            forceOverwriteReplicaSecret(true)
+        }
 
         result.arn shouldBe arn
         request.captured.name shouldBe "my-secret"
@@ -115,7 +115,7 @@ class SecretsManagerTemplateTest {
         coEvery { client.createSecret(any<CreateSecretRequest>()) } returns
             CreateSecretResponse { name = "my-secret" }
 
-        shouldThrow<IllegalStateException> { template.secret("my-secret").create("v").send() }
+        shouldThrow<IllegalStateException> { template.secret("my-secret").create("v") }
     }
 
     @Test
@@ -129,7 +129,7 @@ class SecretsManagerTemplateTest {
                 versionId = "v-2"
             }
 
-        val result = template.secret("my-secret").update("n3w-s3cr3t").send()
+        val result = template.secret("my-secret").update("n3w-s3cr3t")
 
         result shouldBe UpdateSecretResult(arn = arn, name = "my-secret", versionId = "v-2")
         request.captured.secretId shouldBe "my-secret"
@@ -148,10 +148,10 @@ class SecretsManagerTemplateTest {
                 name = "my-secret"
             }
 
-        val result = template.secret("my-secret").update("n3w-s3cr3t")
-            .description("rotated payments api key")
-            .kmsKeyId("alias/payments")
-            .send()
+        val result = template.secret("my-secret").update("n3w-s3cr3t") {
+            description("rotated payments api key")
+            kmsKeyId("alias/payments")
+        }
 
         result.arn shouldBe arn
         request.captured.secretId shouldBe "my-secret"
@@ -165,7 +165,7 @@ class SecretsManagerTemplateTest {
         val request = slot<DeleteSecretRequest>()
         coEvery { client.deleteSecret(capture(request)) } returns DeleteSecretResponse { name = "my-secret" }
 
-        template.secret("my-secret").delete().send()
+        template.secret("my-secret").delete()
 
         request.captured.secretId shouldBe "my-secret"
         request.captured.forceDeleteWithoutRecovery shouldBe false
@@ -177,11 +177,11 @@ class SecretsManagerTemplateTest {
         val request = slot<DeleteSecretRequest>()
         coEvery { client.deleteSecret(capture(request)) } returns DeleteSecretResponse { }
 
-        template.secret("my-secret").delete().recoveryWindowInDays(7).send()
+        template.secret("my-secret").delete { recoveryWindowInDays(7) }
 
         request.captured.recoveryWindowInDays shouldBe 7
 
-        template.secret("my-secret").delete().forceDeleteWithoutRecovery().send()
+        template.secret("my-secret").delete { forceDeleteWithoutRecovery() }
 
         request.captured.forceDeleteWithoutRecovery shouldBe true
     }
@@ -200,7 +200,7 @@ class SecretsManagerTemplateTest {
         val failure = SecretsManagerException("access denied")
         coEvery { client.createSecret(any<CreateSecretRequest>()) } throws failure
 
-        val thrown = shouldThrow<SecretsManagerException> { template.secret("my-secret").create("v").send() }
+        val thrown = shouldThrow<SecretsManagerException> { template.secret("my-secret").create("v") }
         thrown shouldBe failure
     }
 }

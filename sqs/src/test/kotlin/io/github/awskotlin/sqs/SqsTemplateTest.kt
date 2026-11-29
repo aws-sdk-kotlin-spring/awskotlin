@@ -82,7 +82,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { messageId = "sent-1" }
 
-        val result = template.queue(queueName).message(Order("o-1", 2)).send()
+        val result = template.queue(queueName).send(Order("o-1", 2))
 
         result shouldBe SendResult(messageId = "sent-1", sequenceNumber = null)
         queueRequest.captured.queueName shouldBe queueName
@@ -97,7 +97,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.queue(queueName).message("plain text").send()
+        template.queue(queueName).send("plain text")
 
         request.captured.messageBody shouldBe "plain text"
     }
@@ -107,7 +107,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.queue(queueUrl).message("hello").send()
+        template.queue(queueUrl).send("hello")
 
         request.captured.queueUrl shouldBe queueUrl
         coVerify(exactly = 0) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
@@ -119,7 +119,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.queue(queueName).message("hello").delay(5.seconds).send()
+        template.queue(queueName).send("hello") { delay(5.seconds) }
 
         request.captured.delaySeconds shouldBe 5
     }
@@ -138,11 +138,11 @@ class SqsTemplateTest {
                     }
             )
 
-        template.queue(queueName).message("hello")
-            .messageGroupId("g-1")
-            .messageDeduplicationId("d-1")
-            .messageAttributes(attributes)
-            .send()
+        template.queue(queueName).send("hello") {
+            messageGroupId("g-1")
+            messageDeduplicationId("d-1")
+            messageAttributes(attributes)
+        }
 
         request.captured.messageGroupId shouldBe "g-1"
         request.captured.messageDeduplicationId shouldBe "d-1"
@@ -152,7 +152,7 @@ class SqsTemplateTest {
     @Test
     fun `message send rejects negative delay without SDK send call`() = runTest {
         shouldThrow<SqsOperationException> {
-            template.queue(queueName).message("hello").delay((-1).seconds).send()
+            template.queue(queueName).send("hello") { delay((-1).seconds) }
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }
@@ -160,7 +160,7 @@ class SqsTemplateTest {
     @Test
     fun `message send rejects delay above 900 seconds without SDK send call`() = runTest {
         shouldThrow<SqsOperationException> {
-            template.queue(queueName).message("hello").delay(901.seconds).send()
+            template.queue(queueName).send("hello") { delay(901.seconds) }
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }
@@ -171,7 +171,7 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.sendMessage(any<SendMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsQueueNotFoundException> { template.queue(queueName).message("hello").send() }
+        val thrown = shouldThrow<SqsQueueNotFoundException> { template.queue(queueName).send("hello") }
         thrown.cause shouldBe failure
     }
 
@@ -579,7 +579,7 @@ class SqsTemplateTest {
         val url = queueUrl
         coEvery { client.createQueue(capture(request)) } returns CreateQueueResponse { queueUrl = url }
 
-        val result = template.createQueue(queueName).send()
+        val result = template.createQueue(queueName)
 
         result shouldBe CreateQueueResult(queueUrl = queueUrl)
         request.captured.queueName shouldBe queueName
@@ -596,10 +596,10 @@ class SqsTemplateTest {
         val queueAttributes: Map<QueueAttributeName, String> = mapOf(QueueAttributeName.VisibilityTimeout to "30")
         val queueTags = mapOf("env" to "test")
 
-        template.createQueue(queueName)
-            .attributes(queueAttributes)
-            .tags(queueTags)
-            .send()
+        template.createQueue(queueName) {
+            attributes(queueAttributes)
+            tags(queueTags)
+        }
 
         request.captured.attributes shouldBe queueAttributes
         request.captured.tags shouldBe queueTags
@@ -610,7 +610,7 @@ class SqsTemplateTest {
         val failure = SqsException("create denied")
         coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsOperationException> { template.createQueue(queueName).send() }
+        val thrown = shouldThrow<SqsOperationException> { template.createQueue(queueName) }
         thrown.cause shouldBe failure
     }
 }

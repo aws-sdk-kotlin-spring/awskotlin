@@ -85,7 +85,7 @@ class S3TemplateLocalStackTest {
 
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
-        bucket.objectAt(key).put(bytes).contentType("text/plain").send()
+        bucket.objectAt(key).put(bytes) { contentType("text/plain") }
 
         bucket.objectAt(key).get().bytes() shouldBe bytes
 
@@ -108,7 +108,7 @@ class S3TemplateLocalStackTest {
         val key = "binary/data.bin"
         val bytes = ByteArray(256) { it.toByte() }
         val objectOps = template.bucket(bucketName).objectAt(key)
-        objectOps.put(bytes).send()
+        objectOps.put(bytes)
 
         objectOps.get().bytes() shouldBe bytes
 
@@ -119,10 +119,10 @@ class S3TemplateLocalStackTest {
     fun `copyTo copies an object and deleteObjects removes keys in a batch`() = runBlocking<Unit> {
         val bucket = template.bucket(bucketName)
 
-        bucket.objectAt("src/a.txt").put("aaa").send()
-        bucket.objectAt("src/b.txt").put("bbb").send()
+        bucket.objectAt("src/a.txt").put("aaa")
+        bucket.objectAt("src/b.txt").put("bbb")
 
-        bucket.objectAt("src/a.txt").copyTo("dst/a.txt").send()
+        bucket.objectAt("src/a.txt").copyTo("dst/a.txt")
 
         bucket.objectAt("dst/a.txt").exists() shouldBe true
         bucket.objectAt("dst/a.txt").get().string() shouldBe "aaa"

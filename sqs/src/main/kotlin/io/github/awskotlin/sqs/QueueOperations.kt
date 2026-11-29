@@ -17,8 +17,8 @@ import aws.sdk.kotlin.services.sqs.model.SqsException
  * is resolved lazily on the first terminal. Create queues with
  * [SqsTemplate.createQueue].
  *
- * [message] returns an accumulating spec whose options are chained methods; its
- * `send()` terminal performs the request. [receive] returns a [ReceiveSpec]
+ * [send] is a direct suspend terminal that accepts an optional trailing configuration
+ * lambda ([SendSpec] receiver) for rich options. [receive] returns a [ReceiveSpec]
  * configured by chained methods; its terminals [ReceiveSpec.single],
  * [ReceiveSpec.singleOrNull], [ReceiveSpec.list] and [ReceiveSpec.flow] perform the
  * request. [url], [exists], [acknowledge] and [reject] execute directly.
@@ -34,8 +34,13 @@ class QueueOperations internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
 ) {
-    /** Returns accumulating options for sending [payload]. No request is made until [SendSpec.send]. */
-    fun message(payload: Any): SendSpec = SendSpec(client, converter, queueResolver, queueNameOrUrl, payload)
+    /**
+     * Sends [payload]; options are set by calling the option methods in the optional
+     * trailing [configure] lambda ([SendSpec] receiver). A direct suspend terminal that
+     * returns the send result.
+     */
+    suspend fun send(payload: Any, configure: SendSpec.() -> Unit = {},): SendResult =
+        SendSpec(client, converter, queueResolver, queueNameOrUrl, payload).apply(configure).execute()
 
     /**
      * Returns accumulating options for receiving messages converted to [targetType].

@@ -5,9 +5,9 @@ import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sns.publish
 
 /**
- * Accumulating options for a publish created by [TopicOperations.publish]. Options are
- * chained methods; the suspend terminal [send] performs the request and maps the
- * response to a [PublishResult]. SDK exceptions are propagated unchanged.
+ * Configuration receiver for [TopicOperations.publish]. Options are set by calling the
+ * option methods inside the publish configuration lambda; the internal terminal
+ * [execute] sends the request. SDK exceptions are propagated unchanged.
  */
 class PublishSpec internal constructor(
     private val client: SnsClient,
@@ -20,18 +20,22 @@ class PublishSpec internal constructor(
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
 
     /** Sets the message subject. */
-    fun subject(subject: String): PublishSpec = apply { this.subject = subject }
+    fun subject(subject: String) {
+        this.subject = subject
+    }
 
     /** Sets the message structure, for example `json` for per-protocol payloads. */
-    fun messageStructure(messageStructure: String): PublishSpec = apply { this.messageStructure = messageStructure }
+    fun messageStructure(messageStructure: String) {
+        this.messageStructure = messageStructure
+    }
 
     /** Sets the message attributes. */
-    fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>): PublishSpec = apply {
+    fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>) {
         this.messageAttributes = messageAttributes
     }
 
     /** Publishes the message with the configured options. */
-    suspend fun send(): PublishResult {
+    internal suspend fun execute(): PublishResult {
         val topicArn = topicResolver.resolve(topicNameOrArn)
         val response = client.publish {
             this.topicArn = topicArn

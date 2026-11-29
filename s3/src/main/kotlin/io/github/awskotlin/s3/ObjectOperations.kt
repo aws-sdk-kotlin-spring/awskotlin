@@ -15,6 +15,10 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Object-scoped S3 operations. Created via [BucketOperations.objectAt].
+ *
+ * [put] and [copyTo] are direct suspend terminals that accept an optional trailing
+ * configuration lambda for rich options; [get] returns a spec whose terminals
+ * [GetObjectSpec.bytes] and [GetObjectSpec.string] perform the request.
  */
 class ObjectOperations internal constructor(
     private val client: S3Client,
@@ -22,19 +26,36 @@ class ObjectOperations internal constructor(
     private val key: String,
 ) {
     /**
-     * Returns accumulating options for uploading the UTF-8 [body]. No request is made until
-     * [PutObjectSpec.send].
+     * Uploads the UTF-8 [body]; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
+     * terminal that returns the put result.
      */
-    fun put(body: String): PutObjectSpec = put(ByteStream.fromString(body))
+    suspend fun put(body: String, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
+        put(ByteStream.fromString(body), configure)
 
-    /** Returns accumulating options for uploading the raw [body]. No request is made until [PutObjectSpec.send]. */
-    fun put(body: ByteArray): PutObjectSpec = put(ByteStream.fromBytes(body))
+    /**
+     * Uploads the raw [body]; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
+     * terminal that returns the put result.
+     */
+    suspend fun put(body: ByteArray, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
+        put(ByteStream.fromBytes(body), configure)
 
-    /** Returns accumulating options for uploading the file at [path]. No request is made until [PutObjectSpec.send]. */
-    fun put(body: Path): PutObjectSpec = put(ByteStream.fromBytes(body.readBytes()))
+    /**
+     * Uploads the file at [path]; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend
+     * terminal that returns the put result.
+     */
+    suspend fun put(body: Path, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
+        put(ByteStream.fromBytes(body.readBytes()), configure)
 
-    /** Returns accumulating options for uploading [body]. No request is made until [PutObjectSpec.send]. */
-    fun put(body: ByteStream): PutObjectSpec = PutObjectSpec(client, bucket, key, body)
+    /**
+     * Uploads [body]; options are set by calling the option methods in the optional
+     * trailing [configure] lambda ([PutObjectSpec] receiver). A direct suspend terminal
+     * that returns the put result.
+     */
+    suspend fun put(body: ByteStream, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult =
+        PutObjectSpec(client, bucket, key, body).apply(configure).execute()
 
     /**
      * Returns accumulating options for downloading the object. The frequently-used [range]
@@ -44,10 +65,12 @@ class ObjectOperations internal constructor(
     fun get(range: String? = null): GetObjectSpec = GetObjectSpec(client, bucket, key, range)
 
     /**
-     * Returns accumulating options for copying this object to [destinationKey] in the same bucket.
-     * No request is made until [CopyObjectSpec.send].
+     * Copies this object to [destinationKey] in the same bucket; options are set by calling
+     * the option methods in the optional trailing [configure] lambda ([CopyObjectSpec]
+     * receiver). A direct suspend terminal that returns the copy result.
      */
-    fun copyTo(destinationKey: String): CopyObjectSpec = CopyObjectSpec(client, bucket, key, destinationKey)
+    suspend fun copyTo(destinationKey: String, configure: CopyObjectSpec.() -> Unit = {},): CopyObjectResult =
+        CopyObjectSpec(client, bucket, key, destinationKey).apply(configure).execute()
 
     /** Deletes the object. */
     suspend fun delete() {

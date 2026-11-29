@@ -12,8 +12,10 @@ backtick-escaped accessors (`` bucket.`object`(key) ``), and raw SDK `*Response`
 
 ## 1. Goals
 
-1. **One style everywhere.** Options are always chained methods; only terminals perform requests.
-   A reader can predict the shape of any operation without looking it up.
+1. **One style, one rule.** Single-outcome operations (all writes) are direct suspend
+   terminals that take a trailing configuration lambda; multi-outcome operations (reads)
+   are specs with outcome-shaped terminals. A reader can predict the shape of any
+   operation without looking it up.
 2. **Mapped results.** Terminals never return raw SDK `*Response` types. They return small
    result data classes (or single values) containing what the operation actually produces —
    no `!!`, no `?: throw`, no `.secretString` digging.
@@ -30,10 +32,10 @@ These apply to every template; deviations are bugs.
 | # | Law | Meaning |
 |---|-----|---------|
 | L1 | **Scoped accessors** | Templates hand out scoped operations (`bucket()`, `queue()`, `topic()`, `secret()`). Selectors resolve lazily on the first terminal; no request is made at scoping time. |
-| L2 | **Factories return specs** | An operation with options is a non-suspend factory returning a spec. Nothing is executed until a terminal. |
-| L3 | **Chained options** | Every option is a method `fun x(v: T): Spec = apply { ... }`. No property-assignment lambdas, no var setters. `kotlin.time.Duration` is kept for all time values. |
-| L4 | **Outcome-shaped terminals** | Terminals are the only `suspend` functions, named for the outcome: `.send()` for write requests, `.bytes()` / `.string()` / `.single()` / `.singleOrNull()` / `.list()` / `.page()` for reads. Cold streams are the exception: `.flow()` returns a `Flow` that performs requests per poll on collection. No `build()`, no generic `execute()`. |
-| L5 | **Zero options → direct terminal** | One-shot operations without options are direct suspend terminals (`delete()`, `exists()`, `acknowledge()`, `url()`). Only option-bearing operations get a spec. |
+| L2 | **One outcome → direct terminal** | An operation with a single outcome is a suspend terminal carrying its payload; when it has options, the terminal takes a trailing configuration lambda whose receiver exposes the option methods (`queue.send(event) { delay(30.seconds) }`). Nothing is lazy: the terminal performs the request. This mirrors Spring's `JmsClient` and the AWS SDK for Kotlin DSL. |
+| L3 | **Several outcomes → spec** | Only multi-outcome reads keep the spec shape: the factory returns a spec, options chain fluently (`fun x(v: T): Spec = apply { ... }`), and outcome-shaped terminals perform the request. |
+| L4 | **Outcome-shaped terminals** | Terminals are named for the outcome: `.bytes()` / `.string()` / `.single()` / `.singleOrNull()` / `.list()` / `.page()` for reads. Cold streams are the exception: `.flow()` returns a `Flow` that performs requests per poll on collection. No `build()`, no generic `execute()`. |
+| L5 | **One option vocabulary** | The same option methods exist in both shapes: called inside a write's trailing lambda or chained on a read's spec (`delay(30.seconds)` vs `.timeout(10.seconds)`). Configuration receivers mutate and return `Unit`; specs return themselves. No property assignment anywhere. |
 | L6 | **Mapped results** | Terminals never return SDK `*Response` types. Top-level responses map to small result data classes or single values; nested SDK model types (`MessageAttributeValue`, S3 `S3Object` summaries, …) are reused as-is when they are already plain data carriers. Responses whose only payload is unused metadata map to `Unit`. |
 | L7 | **Honest nullability** | Result fields are nullable exactly as the SDK models them, with one exception: when a field is the operation's *raison d'être* (`queueUrl`, `topicArn`, `subscriptionArn`, secret `arn`/`name`) and AWS always returns it on success, the result makes it non-null and the template throws its typed exception if the SDK returns null (SDK anomaly). |
 | L8 | **Errors stay typed and local** | SQS keeps its typed exception mapping and extends it to all operations. S3, SNS and Secrets Manager propagate SDK exceptions unchanged, except `exists()`-style checks, which map the modeled `NotFound` to `false`. Partial failures (batch deletes) are returned, not thrown. |
@@ -42,16 +44,16 @@ These apply to every template; deviations are bugs.
 ### Anatomy of a call
 
 ```kotlin
-val queue = sqs.queue("orders")       // L1: scope — no request
+val queue = sqs.queue("orders")        // L1: scope — no request
 
-queue.receive<OrderEvent>()           // L2: factory — no request
-    .timeout(10.seconds)              // L3: options — no request
+queue.send(OrderEvent("a1", 42)) {     // L2: direct suspend terminal with a trailing configuration lambda
+    delay(30.seconds)                  // L5: option method on the configuration receiver
+}
+
+queue.receive<OrderEvent>()            // L3: factory — no request (multi-outcome read)
+    .timeout(10.seconds)               // L5: option method on the spec
     .acknowledgement(SqsAcknowledgementMode.MANUAL)
-    .singleOrNull()                   // L4: suspend terminal — the only step that performs a request
-
-queue.message(OrderEvent("a1", 42))   // L2: factory
-    .delay(30.seconds)                // L3: option
-    .send()                           // L4: terminal -> SendResult
+    .singleOrNull()                    // L4: suspend terminal — the only step that performs a request
 ```
 
 ## 3. Target API
@@ -72,22 +74,21 @@ class BucketOperations internal constructor(client, bucket) {
 }
 
 class ObjectOperations internal constructor(client, bucket, key) {
-    fun put(body: String): PutObjectSpec
-    fun put(body: ByteArray): PutObjectSpec
-    fun put(body: Path): PutObjectSpec
-    fun put(body: ByteStream): PutObjectSpec
+    suspend fun put(body: String, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult
+    suspend fun put(body: ByteArray, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult
+    suspend fun put(body: Path, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult
+    suspend fun put(body: ByteStream, configure: PutObjectSpec.() -> Unit = {}): PutObjectResult
     fun get(range: String? = null): GetObjectSpec
-    fun copyTo(destinationKey: String): CopyObjectSpec
+    suspend fun copyTo(destinationKey: String, configure: CopyObjectSpec.() -> Unit = {}): CopyObjectResult
     suspend fun delete(): Unit
     suspend fun exists(): Boolean
     suspend fun presignGet(duration: Duration = 15.minutes): Url
 }
 
 class PutObjectSpec {
-    fun contentType(mime: String): PutObjectSpec
-    fun metadata(values: Map<String, String>): PutObjectSpec
-    fun storageClass(storageClass: StorageClass): PutObjectSpec
-    suspend fun send(): PutObjectResult                 // data class PutObjectResult(eTag: String?, versionId: String?)
+    fun contentType(mime: String)
+    fun metadata(values: Map<String, String>)
+    fun storageClass(storageClass: StorageClass)
 }
 
 class GetObjectSpec {
@@ -97,9 +98,8 @@ class GetObjectSpec {
 }
 
 class CopyObjectSpec {
-    fun storageClass(storageClass: StorageClass): CopyObjectSpec
-    fun metadata(values: Map<String, String>): CopyObjectSpec
-    suspend fun send(): CopyObjectResult                // (lastModified: Instant?, eTag: String?, versionId: String?)
+    fun storageClass(storageClass: StorageClass)
+    fun metadata(values: Map<String, String>)
 }
 
 class ListObjectsSpec {
@@ -141,7 +141,7 @@ s3.bucket("b").`object`("k").put(ByteStream.fromString("Hello")) { contentType =
 s3.bucket("b").`object`("k").get().bytes()
 
 // after
-s3.bucket("b").objectAt("k").put("Hello").contentType("text/plain").send()
+s3.bucket("b").objectAt("k").put("Hello") { contentType("text/plain") }
 s3.bucket("b").objectAt("k").get().bytes()
 ```
 
@@ -154,11 +154,11 @@ class SqsTemplate(
     private val queueResolver: SqsQueueResolver = SqsQueueResolver(client),
 ) {
     fun queue(queueNameOrUrl: String): QueueOperations
-    fun createQueue(queueName: String): CreateQueueSpec          // mirror of SnsTemplate.createTopic
+    suspend fun createQueue(queueName: String, configure: CreateQueueSpec.() -> Unit = {}): CreateQueueResult
 }
 
 class QueueOperations internal constructor(client, converter, queueResolver, queueNameOrUrl) {
-    fun message(payload: Any): SendSpec
+    suspend fun send(payload: Any, configure: SendSpec.() -> Unit = {}): SendResult
     fun <T : Any> receive(targetType: Class<T>): ReceiveSpec<T>   // + reified extension receive<T>()
     suspend fun url(): String
     suspend fun exists(): Boolean
@@ -168,19 +168,17 @@ class QueueOperations internal constructor(client, converter, queueResolver, que
 }
 
 class SendSpec {
-    fun delay(duration: Duration): SendSpec                  // 0..900 s, else SqsOperationException at terminal
-    fun messageAttributes(values: Map<String, MessageAttributeValue>): SendSpec
-    fun messageGroupId(groupId: String): SendSpec
-    fun messageDeduplicationId(dedupId: String): SendSpec
-    suspend fun send(): SendResult
+    fun delay(duration: Duration)                  // 0..900 s, else SqsOperationException at the terminal
+    fun messageAttributes(values: Map<String, MessageAttributeValue>)
+    fun messageGroupId(groupId: String)
+    fun messageDeduplicationId(dedupId: String)
 }
 
 data class SendResult(val messageId: String?, val sequenceNumber: String?)
 
 class CreateQueueSpec {
-    fun attributes(values: Map<QueueAttributeName, String>): CreateQueueSpec
-    fun tags(values: Map<String, String>): CreateQueueSpec
-    suspend fun send(): CreateQueueResult                 // CreateQueueResult(queueUrl: String)
+    fun attributes(values: Map<QueueAttributeName, String>)
+    fun tags(values: Map<String, String>)
 }
 
 class ReceiveSpec<T : Any> {
@@ -203,12 +201,11 @@ enum class ConversionErrorPolicy {
 
 Notes:
 
-- `message(payload)` is the send-spec factory and `.send()` the terminal — the AMQPClient
-  `publish(exchange, rk).message(m).send()` shape, avoiding the `send(event).send()`
+- `send(payload)` is the direct terminal; its trailing lambda carries the options
+  (`send(event) { delay(30.seconds) }`) — the JmsClient shape, with no lazy spec and no
   double verb.
 - `createQueue(name)` lives on the template (mirroring `SnsTemplate.createTopic`), not on
-  `QueueOperations`: creating a queue is not scoped to an existing queue, and
-  `queue(name).create().send()` reads as a double verb.
+  `QueueOperations`: creating a queue is not scoped to an existing queue.
 - `onConversionError(SKIP)` fixes the main reported friction: the example service currently
   bypasses the template with a raw `SqsClient` + `runCatching` to skip bad bodies. With
   `SKIP`, conversion-failed messages are excluded and left in the queue (they become
@@ -231,7 +228,7 @@ sqs.queue("orders").send(event) { delay = 30.seconds }
 val batch = sqs.queue("orders").receive<OrderEvent> { maxMessages = 5 }.list()
 
 // after
-sqs.queue("orders").message(event).delay(30.seconds).send()
+sqs.queue("orders").send(event) { delay(30.seconds) }
 val batch = sqs.queue("orders").receive<OrderEvent>().maxMessages(5).list()
 ```
 
@@ -240,7 +237,7 @@ val batch = sqs.queue("orders").receive<OrderEvent>().maxMessages(5).list()
 ```kotlin
 class SnsTemplate(private val client: SnsClient, private val topicResolver: SnsTopicResolver) {
     fun topic(topicNameOrArn: String): TopicOperations
-    fun createTopic(name: String): CreateTopicSpec
+    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String
     suspend fun unsubscribe(subscriptionArn: String): Unit
 }
 
@@ -248,29 +245,26 @@ class SnsTopicResolver {                       // lazy, mirror of SqsQueueResolv
     suspend fun resolve(nameOrArn: String): String   // ARN-shaped passes through; else ListTopics search;
 }                                                    // throws SnsTopicNotFoundException
 
-class TopicOperations internal constructor(client, topicArn) {
-    fun publish(message: String): PublishSpec
-    fun subscribe(protocol: String, endpoint: String): SubscribeSpec
+class TopicOperations internal constructor(client, topicResolver, topicNameOrArn) {
+    suspend fun publish(message: String, configure: PublishSpec.() -> Unit = {}): PublishResult
+    suspend fun subscribe(protocol: String, endpoint: String, configure: SubscribeSpec.() -> Unit = {}): String
     suspend fun delete(): Unit
 }
 
 class PublishSpec {
-    fun subject(subject: String): PublishSpec
-    fun messageStructure(structure: String): PublishSpec
-    fun messageAttributes(values: Map<String, MessageAttributeValue>): PublishSpec
-    suspend fun send(): PublishResult               // (messageId: String?, sequenceNumber: String?)
+    fun subject(subject: String)
+    fun messageStructure(structure: String)
+    fun messageAttributes(values: Map<String, MessageAttributeValue>)
 }
 
 class SubscribeSpec {
-    fun rawMessageDelivery(enabled: Boolean = true): SubscribeSpec
-    fun attributes(values: Map<String, String>): SubscribeSpec
-    fun returnSubscriptionArn(returnArn: Boolean): SubscribeSpec
-    suspend fun send(): String                      // subscriptionArn; may be the literal "pending confirmation"
+    fun rawMessageDelivery(enabled: Boolean = true)
+    fun attributes(values: Map<String, String>)
+    fun returnSubscriptionArn(returnArn: Boolean)
 }
 
 class CreateTopicSpec {
-    fun attributes(values: Map<String, String>): CreateTopicSpec
-    suspend fun send(): String                      // topicArn (non-null, L7)
+    fun attributes(values: Map<String, String>)
 }
 ```
 
@@ -278,7 +272,8 @@ Notes:
 
 - `topic()` accepts a name or ARN — closing the current inconsistency where SQS accepts
   name-or-URL but SNS is ARN-only. Resolution is lazy, like the SQS queue resolver.
-- `createTopic().send()` returns the ARN directly; `publish().send()` returns the message id.
+- `createTopic(name)` returns the ARN directly; `publish(message)` returns the message id;
+  both take their options in a trailing configuration lambda.
 - `rawMessageDelivery` keeps its two-request behavior (subscribe, then
   SetSubscriptionAttributes) and still throws `IllegalStateException` when the subscribe
   response carries no ARN.
@@ -291,8 +286,8 @@ val topicArn = sns.createTopic("order-events").topicArn ?: throw ...
 sns.topic("arn:aws:sns:...").publish("hello") { subject = "New order" }
 
 // after
-val topicArn = sns.createTopic("order-events").send()
-sns.topic("order-events").publish("hello").subject("New order").send()
+val topicArn = sns.createTopic("order-events")
+sns.topic("order-events").publish("hello") { subject("New order") }
 ```
 
 ### 3.4 Secrets Manager (`awskotlin-secrets-manager`)
@@ -304,9 +299,9 @@ class SecretsManagerTemplate(private val client: SecretsManagerClient) {
 
 class SecretOperations internal constructor(client, secretId) {
     fun get(): GetSecretSpec
-    fun create(secretValue: String): CreateSecretSpec
-    fun update(secretValue: String): UpdateSecretSpec
-    fun delete(): DeleteSecretSpec
+    suspend fun create(secretValue: String, configure: CreateSecretSpec.() -> Unit = {}): CreateSecretResult
+    suspend fun update(secretValue: String, configure: UpdateSecretSpec.() -> Unit = {}): UpdateSecretResult
+    suspend fun delete(configure: DeleteSecretSpec.() -> Unit = {}): DeleteSecretResult
 }
 
 class GetSecretSpec {
@@ -317,22 +312,19 @@ class GetSecretSpec {
 }
 
 class CreateSecretSpec {
-    fun description(description: String): CreateSecretSpec
-    fun kmsKeyId(keyId: String): CreateSecretSpec
-    fun forceOverwriteReplicaSecret(force: Boolean): CreateSecretSpec
-    suspend fun send(): CreateSecretResult      // (arn: String, name: String, versionId: String?)
+    fun description(description: String)
+    fun kmsKeyId(keyId: String)
+    fun forceOverwriteReplicaSecret(force: Boolean)
 }
 
 class UpdateSecretSpec {
-    fun description(description: String): UpdateSecretSpec
-    fun kmsKeyId(keyId: String): UpdateSecretSpec
-    suspend fun send(): UpdateSecretResult      // (arn: String, name: String, versionId: String?)
+    fun description(description: String)
+    fun kmsKeyId(keyId: String)
 }
 
 class DeleteSecretSpec {
-    fun forceDeleteWithoutRecovery(force: Boolean = true): DeleteSecretSpec
-    fun recoveryWindowInDays(days: Int): DeleteSecretSpec
-    suspend fun send(): DeleteSecretResult      // (arn: String?, name: String?, deletionDate: Instant?)
+    fun forceDeleteWithoutRecovery(force: Boolean = true)
+    fun recoveryWindowInDays(days: Int)
 }
 ```
 
@@ -345,7 +337,7 @@ secrets.secret("x").update("new") { description = "rotated" }
 
 // after
 secrets.secret("prod/payments/api-key").get().string()
-secrets.secret("x").update("new").description("rotated").send()
+secrets.secret("x").update("new") { description("rotated") }
 ```
 
 ## 4. Result type catalog

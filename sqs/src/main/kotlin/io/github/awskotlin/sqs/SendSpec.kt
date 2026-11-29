@@ -6,9 +6,9 @@ import aws.sdk.kotlin.services.sqs.sendMessage
 import kotlin.time.Duration
 
 /**
- * Accumulating options for a send created by [QueueOperations.message]. Options are
- * chained methods; the suspend terminal [send] performs the request and maps the
- * response to a [SendResult].
+ * Configuration receiver for [QueueOperations.send]. Options are set by calling the
+ * option methods inside the send configuration lambda; the internal terminal
+ * [execute] performs the request.
  */
 class SendSpec internal constructor(
     private val client: SqsClient,
@@ -24,25 +24,29 @@ class SendSpec internal constructor(
 
     /**
      * Delays delivery by this duration (0..900 seconds; invalid values throw
-     * [SqsOperationException] when [send] runs).
+     * [SqsOperationException] when [execute] runs).
      */
-    fun delay(delay: Duration): SendSpec = apply { this.delay = delay }
+    fun delay(delay: Duration) {
+        this.delay = delay
+    }
 
     /** Sets custom message attributes sent alongside the payload. */
-    fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>): SendSpec = apply {
+    fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>) {
         this.messageAttributes = messageAttributes
     }
 
     /** Sets the FIFO message group id. */
-    fun messageGroupId(messageGroupId: String): SendSpec = apply { this.messageGroupId = messageGroupId }
+    fun messageGroupId(messageGroupId: String) {
+        this.messageGroupId = messageGroupId
+    }
 
     /** Sets the FIFO message deduplication id. */
-    fun messageDeduplicationId(messageDeduplicationId: String): SendSpec = apply {
+    fun messageDeduplicationId(messageDeduplicationId: String) {
         this.messageDeduplicationId = messageDeduplicationId
     }
 
     /** Sends the payload with the configured options. */
-    suspend fun send(): SendResult {
+    internal suspend fun execute(): SendResult {
         val delaySeconds = delay?.inWholeSeconds
         if (delaySeconds != null && delaySeconds !in 0..MAX_DELAY_SECONDS) {
             throw SqsOperationException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")

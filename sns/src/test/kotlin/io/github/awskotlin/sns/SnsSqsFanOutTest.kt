@@ -1,10 +1,5 @@
 package io.github.awskotlin.sns
 
-import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.model.SetSubscriptionAttributesRequest
-import aws.sdk.kotlin.services.sns.model.SetSubscriptionAttributesResponse
-import aws.sdk.kotlin.services.sns.model.SubscribeRequest
-import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.CreateQueueRequest
 import aws.sdk.kotlin.services.sqs.model.CreateQueueResponse
@@ -23,7 +18,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
@@ -40,7 +34,7 @@ class SnsSqsFanOutTest {
     private val createQueueRequest = slot<CreateQueueRequest>()
     private val getQueueAttributesRequest = slot<GetQueueAttributesRequest>()
     private val setQueueAttributesRequest = slot<SetQueueAttributesRequest>()
-    private val subscribeConfigure = slot<SubscribeSpec.() -> Unit>()
+    private val rawDeliveryArg = slot<Boolean>()
 
     private fun stubHappyPath() {
         coEvery { sns.createTopic("notifications", any()) } returns topicArn
@@ -53,25 +47,10 @@ class SnsSqsFanOutTest {
         coEvery { sqsClient.setQueueAttributes(capture(setQueueAttributesRequest)) } returns
             SetQueueAttributesResponse { }
         every { sns.topic(topicArn) } returns topicOperations
-        coEvery { topicOperations.subscribe("sqs", queueArn, capture(subscribeConfigure)) } returns subscriptionArn
+        coEvery { topicOperations.subscribe("sqs", queueArn, capture(rawDeliveryArg), any()) } returns subscriptionArn
     }
 
-    // Applies the captured subscribe configuration to a real spec and returns the
-    // RawMessageDelivery attribute value it set, if any.
-    private fun capturedRawMessageDelivery(): String? {
-        val attributesRequests = mutableListOf<SetSubscriptionAttributesRequest>()
-        val client = mockk<SnsClient>()
-        coEvery { client.subscribe(any<SubscribeRequest>()) } returns
-            SubscribeResponse { subscriptionArn = this@SnsSqsFanOutTest.subscriptionArn }
-        coEvery { client.setSubscriptionAttributes(capture(attributesRequests)) } returns
-            SetSubscriptionAttributesResponse { }
-        runBlocking {
-            SubscribeSpec(client, mockk(relaxed = true), topicArn, "sqs", queueArn)
-                .apply(subscribeConfigure.captured)
-                .execute()
-        }
-        return attributesRequests.firstOrNull()?.attributeValue
-    }
+    private fun capturedRawMessageDelivery(): Boolean? = rawDeliveryArg.captured
 
     @Test
     fun `initialize creates topic queue policy and subscription`() = runTest {
@@ -96,8 +75,8 @@ class SnsSqsFanOutTest {
         policy shouldContain "sqs:SendMessage"
         policy shouldContain "aws:SourceArn"
         verify { sns.topic(topicArn) }
-        coVerify { topicOperations.subscribe("sqs", queueArn, any()) }
-        capturedRawMessageDelivery() shouldBe "false"
+        coVerify { topicOperations.subscribe("sqs", queueArn, any(), any()) }
+        capturedRawMessageDelivery() shouldBe false
     }
 
     @Test
@@ -110,7 +89,7 @@ class SnsSqsFanOutTest {
             SnsSqsFanOut("notifications", "notifications", rawMessageDelivery = true),
         )
 
-        capturedRawMessageDelivery() shouldBe "true"
+        capturedRawMessageDelivery() shouldBe true
     }
 
     @Test

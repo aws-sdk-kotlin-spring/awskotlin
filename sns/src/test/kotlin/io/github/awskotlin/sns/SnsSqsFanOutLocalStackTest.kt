@@ -95,8 +95,8 @@ class SnsSqsFanOutLocalStackTest {
     fun `sqs fan-out delivers the SNS envelope to SQS`() = runBlocking<Unit> {
         val fanOut = newFanOut()
         try {
-            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn) { rawMessageDelivery(false) }
-            template.topic(fanOut.topicArn).publish("hello fan-out") { subject("greeting") }
+            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn, false)
+            template.topic(fanOut.topicArn).publish("hello fan-out", "greeting")
 
             val body = receiveBody(fanOut.queueUrl)
             val notification = SnsNotificationParser.parse(body)
@@ -114,7 +114,7 @@ class SnsSqsFanOutLocalStackTest {
     fun `rawMessageDelivery delivers the original body without envelope`() = runBlocking<Unit> {
         val fanOut = newFanOut()
         try {
-            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn) { rawMessageDelivery(true) }
+            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn, true)
             template.topic(fanOut.topicArn).publish("raw-body")
 
             receiveBody(fanOut.queueUrl) shouldBe "raw-body"

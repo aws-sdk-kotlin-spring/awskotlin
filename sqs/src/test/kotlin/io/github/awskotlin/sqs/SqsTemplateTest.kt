@@ -119,7 +119,7 @@ class SqsTemplateTest {
         val request = slot<SendMessageRequest>()
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
 
-        template.queue(queueName).send("hello") { delay(5.seconds) }
+        template.queue(queueName).send("hello", 5.seconds)
 
         request.captured.delaySeconds shouldBe 5
     }
@@ -152,7 +152,7 @@ class SqsTemplateTest {
     @Test
     fun `message send rejects negative delay without SDK send call`() = runTest {
         shouldThrow<SqsOperationException> {
-            template.queue(queueName).send("hello") { delay((-1).seconds) }
+            template.queue(queueName).send("hello", (-1).seconds)
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }
@@ -160,7 +160,7 @@ class SqsTemplateTest {
     @Test
     fun `message send rejects delay above 900 seconds without SDK send call`() = runTest {
         shouldThrow<SqsOperationException> {
-            template.queue(queueName).send("hello") { delay(901.seconds) }
+            template.queue(queueName).send("hello", 901.seconds)
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
     }

@@ -96,8 +96,7 @@ class SecretsManagerTemplateTest {
                 name = "my-secret"
             }
 
-        val result = template.secret("my-secret").create("s3cr3t") {
-            description("payments api key")
+        val result = template.secret("my-secret").create("s3cr3t", "payments api key") {
             kmsKeyId("alias/payments")
             forceOverwriteReplicaSecret(true)
         }
@@ -148,8 +147,7 @@ class SecretsManagerTemplateTest {
                 name = "my-secret"
             }
 
-        val result = template.secret("my-secret").update("n3w-s3cr3t") {
-            description("rotated payments api key")
+        val result = template.secret("my-secret").update("n3w-s3cr3t", "rotated payments api key") {
             kmsKeyId("alias/payments")
         }
 
@@ -181,7 +179,7 @@ class SecretsManagerTemplateTest {
 
         request.captured.recoveryWindowInDays shouldBe 7
 
-        template.secret("my-secret").delete { forceDeleteWithoutRecovery() }
+        template.secret("my-secret").delete(forceDeleteWithoutRecovery = true)
 
         request.captured.forceDeleteWithoutRecovery shouldBe true
     }

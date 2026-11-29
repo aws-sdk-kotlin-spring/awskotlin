@@ -18,21 +18,32 @@ class TopicOperations internal constructor(
     private val topicNameOrArn: String,
 ) {
     /**
-     * Publishes [message] to the topic; options are set by calling the option methods in
-     * the optional trailing [configure] lambda ([PublishSpec] receiver). A direct suspend
-     * terminal that returns the publish result.
+     * Publishes [message] to the topic; the commonly-used [subject] is a direct parameter,
+     * and the remaining options are set by calling the option methods in the optional
+     * trailing [configure] lambda ([PublishSpec] receiver). A direct suspend terminal that
+     * returns the publish result.
      */
-    suspend fun publish(message: String, configure: PublishSpec.() -> Unit = {},): PublishResult =
-        PublishSpec(client, topicResolver, topicNameOrArn, message).apply(configure).execute()
+    suspend fun publish(
+        message: String,
+        subject: String? = null,
+        configure: PublishSpec.() -> Unit = {},
+    ): PublishResult = PublishSpec(client, topicResolver, topicNameOrArn, message, subject).apply(configure).execute()
 
     /**
-     * Subscribes [endpoint] using [protocol] (for example `email`, `sqs`, `https`); options
-     * are set by calling the option methods in the optional trailing [configure] lambda
-     * ([SubscribeSpec] receiver). A direct suspend terminal that returns the subscription
-     * ARN (which may be the literal `"pending confirmation"`).
+     * Subscribes [endpoint] using [protocol] (for example `email`, `sqs`, `https`); the
+     * commonly-used [rawMessageDelivery] (SNS -> SQS fan-out) is a direct parameter, and
+     * the remaining options are set by calling the option methods in the optional trailing
+     * [configure] lambda ([SubscribeSpec] receiver). A direct suspend terminal that returns
+     * the subscription ARN (which may be the literal `"pending confirmation"`).
      */
-    suspend fun subscribe(protocol: String, endpoint: String, configure: SubscribeSpec.() -> Unit = {},): String =
-        SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint).apply(configure).execute()
+    suspend fun subscribe(
+        protocol: String,
+        endpoint: String,
+        rawMessageDelivery: Boolean? = null,
+        configure: SubscribeSpec.() -> Unit = {},
+    ): String = SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint, rawMessageDelivery)
+        .apply(configure)
+        .execute()
 
     /** Deletes the topic. */
     suspend fun delete() {

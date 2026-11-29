@@ -215,7 +215,7 @@ class S3TemplateTest {
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { eTag = "etag-1" }
 
         val result = template.bucket("test-bucket").objectAt("greeting.txt")
-            .put("hello") { contentType("text/plain") }
+            .put("hello", "text/plain")
 
         result shouldBe PutObjectResult(eTag = "etag-1", versionId = null)
         request.captured.bucket shouldBe "test-bucket"

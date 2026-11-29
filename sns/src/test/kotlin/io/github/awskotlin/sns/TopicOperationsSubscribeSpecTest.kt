@@ -30,7 +30,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        val result = template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(false) }
+        val result = template.topic(topicArn).subscribe("sqs", queueArn, false)
 
         result shouldBe subArn
         subscribeRequest.captured.topicArn shouldBe topicArn
@@ -48,7 +48,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.setSubscriptionAttributes(capture(attributesRequest)) } returns
             SetSubscriptionAttributesResponse { }
 
-        template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(true) }
+        template.topic(topicArn).subscribe("sqs", queueArn, true)
 
         attributesRequest.captured.subscriptionArn shouldBe subArn
         attributesRequest.captured.attributeName shouldBe "RawMessageDelivery"
@@ -71,7 +71,7 @@ class TopicOperationsSubscribeSpecTest {
 
         val thrown =
             shouldThrow<IllegalStateException> {
-                template.topic(topicArn).subscribe("sqs", queueArn) { rawMessageDelivery(false) }
+                template.topic(topicArn).subscribe("sqs", queueArn, false)
             }
 
         thrown.message.shouldContain(queueArn)

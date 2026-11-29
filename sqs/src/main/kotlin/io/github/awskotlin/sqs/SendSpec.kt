@@ -6,9 +6,10 @@ import aws.sdk.kotlin.services.sqs.sendMessage
 import kotlin.time.Duration
 
 /**
- * Configuration receiver for [QueueOperations.send]. Options are set by calling the
- * option methods inside the send configuration lambda; the internal terminal
- * [execute] performs the request.
+ * Configuration receiver for [QueueOperations.send]. The commonly-used delay is a direct
+ * parameter on [QueueOperations.send]; the remaining options are set by calling the option
+ * methods inside the send configuration lambda. The internal terminal [execute] performs
+ * the request.
  */
 class SendSpec internal constructor(
     private val client: SqsClient,
@@ -16,19 +17,11 @@ class SendSpec internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
     private val payload: Any,
+    private val delay: Duration?,
 ) {
-    private var delay: Duration? = null
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
     private var messageGroupId: String? = null
     private var messageDeduplicationId: String? = null
-
-    /**
-     * Delays delivery by this duration (0..900 seconds; invalid values throw
-     * [SqsOperationException] when [execute] runs).
-     */
-    fun delay(delay: Duration) {
-        this.delay = delay
-    }
 
     /** Sets custom message attributes sent alongside the payload. */
     fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>) {

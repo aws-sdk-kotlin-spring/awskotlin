@@ -9,6 +9,7 @@ import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
 import aws.sdk.kotlin.services.sqs.model.SqsException
+import kotlin.time.Duration
 
 /**
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
@@ -35,12 +36,13 @@ class QueueOperations internal constructor(
     private val queueNameOrUrl: String,
 ) {
     /**
-     * Sends [payload]; options are set by calling the option methods in the optional
-     * trailing [configure] lambda ([SendSpec] receiver). A direct suspend terminal that
-     * returns the send result.
+     * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
+     * invalid values throw [SqsOperationException]), and the remaining options are set by
+     * calling the option methods in the optional trailing [configure] lambda ([SendSpec]
+     * receiver). A direct suspend terminal that returns the send result.
      */
-    suspend fun send(payload: Any, configure: SendSpec.() -> Unit = {},): SendResult =
-        SendSpec(client, converter, queueResolver, queueNameOrUrl, payload).apply(configure).execute()
+    suspend fun send(payload: Any, delay: Duration? = null, configure: SendSpec.() -> Unit = {},): SendResult =
+        SendSpec(client, converter, queueResolver, queueNameOrUrl, payload, delay).apply(configure).execute()
 
     /**
      * Returns accumulating options for receiving messages converted to [targetType].

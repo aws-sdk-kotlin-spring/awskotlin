@@ -85,7 +85,7 @@ class S3TemplateLocalStackTest {
 
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
-        bucket.objectAt(key).put(bytes) { contentType("text/plain") }
+        bucket.objectAt(key).put(bytes, "text/plain")
 
         bucket.objectAt(key).get().bytes() shouldBe bytes
 

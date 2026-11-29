@@ -42,3 +42,6 @@ build
 ### Local agent scratch ###
 .superpowers/
 .kotlin/
+
+### Local design notes (not tracked) ###
+docs/design/

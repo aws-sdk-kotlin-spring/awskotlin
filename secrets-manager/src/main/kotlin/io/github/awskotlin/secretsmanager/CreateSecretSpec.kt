@@ -2,7 +2,6 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.createSecret
-import io.github.awskotlin.common.OperationException
 
 /**
  * Configuration receiver for [SecretOperations.create]. The commonly-used description is
@@ -32,7 +31,7 @@ class CreateSecretSpec internal constructor(
     /**
      * Creates the secret with the configured options.
      *
-     * @throws OperationException if the create response carries no ARN or name.
+     * @throws SecretsException if the create response carries no ARN or name.
      */
     internal suspend fun execute(): CreateSecretResult {
         val response = client.createSecret {
@@ -44,8 +43,8 @@ class CreateSecretSpec internal constructor(
             this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
         }
         return CreateSecretResult(
-            arn = response.arn ?: throw OperationException("CreateSecret returned no ARN for $secretId"),
-            name = response.name ?: throw OperationException("CreateSecret returned no name for $secretId"),
+            arn = response.arn ?: throw SecretsException("CreateSecret returned no ARN for $secretId"),
+            name = response.name ?: throw SecretsException("CreateSecret returned no name for $secretId"),
             versionId = response.versionId,
         )
     }

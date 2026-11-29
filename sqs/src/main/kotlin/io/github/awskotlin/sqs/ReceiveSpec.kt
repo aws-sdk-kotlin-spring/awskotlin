@@ -3,7 +3,6 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageSystemAttributeName
 import aws.sdk.kotlin.services.sqs.receiveMessage
-import io.github.awskotlin.common.OperationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration
@@ -17,7 +16,7 @@ import kotlin.time.Duration.Companion.seconds
  * Standard queues only; no implicit queue creation.
  *
  * [timeout] is clamped to 0..20 seconds for long polling; negative values throw
- * [OperationException]. [SqsAcknowledgementMode.AUTO] deletes each message after
+ * [SqsException]. [SqsAcknowledgementMode.AUTO] deletes each message after
  * successful conversion; [SqsAcknowledgementMode.MANUAL] leaves messages in flight.
  * Conversion failures are governed by [onConversionError]: with
  * [ConversionErrorPolicy.FAIL] (the default) they throw
@@ -84,10 +83,10 @@ class ReceiveSpec<T : Any> internal constructor(
 
     private suspend fun poll(count: Int): List<SqsMessage<T>> {
         if (timeout.isNegative()) {
-            throw OperationException("timeout must not be negative, got $timeout")
+            throw SqsException("timeout must not be negative, got $timeout")
         }
         if (count !in 1..10) {
-            throw OperationException("maxMessages must be between 1 and 10, got $count")
+            throw SqsException("maxMessages must be between 1 and 10, got $count")
         }
         val waitTimeSeconds = timeout.inWholeSeconds.coerceIn(0, MAX_WAIT_TIME_SECONDS).toInt()
         val queueUrl = queueResolver.resolve(queueNameOrUrl)

@@ -3,7 +3,6 @@ package io.github.awskotlin.sns
 import aws.sdk.kotlin.services.sns.SnsClient
 import aws.sdk.kotlin.services.sns.setSubscriptionAttributes
 import aws.sdk.kotlin.services.sns.subscribe
-import io.github.awskotlin.common.OperationException
 
 /**
  * Configuration receiver for [TopicOperations.subscribe]. The commonly-used
@@ -37,7 +36,7 @@ class SubscribeSpec internal constructor(
      * Subscribes the endpoint and, when [rawMessageDelivery] was set, updates the
      * subscription's `RawMessageDelivery` attribute in a second request.
      *
-     * @throws OperationException if the subscribe response carries no subscription ARN.
+     * @throws SnsException if the subscribe response carries no subscription ARN.
      */
     internal suspend fun execute(): String {
         val topicArn = topicResolver.resolve(topicNameOrArn)
@@ -49,7 +48,7 @@ class SubscribeSpec internal constructor(
             this@SubscribeSpec.returnSubscriptionArn?.let { this.returnSubscriptionArn = it }
         }
         val subArn = response.subscriptionArn
-            ?: throw OperationException(
+            ?: throw SnsException(
                 "SNS subscribe for endpoint $endpoint returned no subscriptionArn"
             )
         val rawDelivery = rawMessageDelivery

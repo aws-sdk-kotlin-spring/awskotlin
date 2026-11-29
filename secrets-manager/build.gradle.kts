@@ -18,7 +18,6 @@ dependencyManagement {
 }
 
 dependencies {
-    api(project(":common"))
     api(libs.awsSdkKotlinSecretManager)
     implementation(libs.kotlinStdlib)
     implementation(libs.kotlinCoroutinesCore)

@@ -23,8 +23,6 @@ import aws.sdk.kotlin.services.sqs.model.ReceiveMessageRequest
 import aws.sdk.kotlin.services.sqs.model.ReceiveMessageResponse
 import aws.sdk.kotlin.services.sqs.model.SendMessageRequest
 import aws.sdk.kotlin.services.sqs.model.SendMessageResponse
-import aws.sdk.kotlin.services.sqs.model.SqsException
-import io.github.awskotlin.common.OperationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -38,6 +36,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
+import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 class SqsTemplateTest {
     private val client = mockk<SqsClient>()
@@ -152,7 +151,7 @@ class SqsTemplateTest {
 
     @Test
     fun `message send rejects negative delay without SDK send call`() = runTest {
-        shouldThrow<OperationException> {
+        shouldThrow<SqsException> {
             template.queue(queueName).send("hello", (-1).seconds)
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
@@ -160,7 +159,7 @@ class SqsTemplateTest {
 
     @Test
     fun `message send rejects delay above 900 seconds without SDK send call`() = runTest {
-        shouldThrow<OperationException> {
+        shouldThrow<SqsException> {
             template.queue(queueName).send("hello", 901.seconds)
         }
         coVerify(exactly = 0) { client.sendMessage(any<SendMessageRequest>()) }
@@ -384,21 +383,21 @@ class SqsTemplateTest {
 
     @Test
     fun `receive rejects negative timeout without SDK receive call`() = runTest {
-        shouldThrow<OperationException> {
+        shouldThrow<SqsException> {
             template.queue(queueName).receive(String::class.java).timeout((-1).seconds).singleOrNull()
         }
         coVerify(exactly = 0) { client.receiveMessage(any<ReceiveMessageRequest>()) }
     }
 
     @Test
-    fun `receive AUTO delete failure wraps OperationException with cause`() = runTest {
+    fun `receive AUTO delete failure wraps SqsException with cause`() = runTest {
         stubQueueUrl()
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(sdkMessage("hello")) }
-        val failure = SqsException("delete denied")
+        val failure = SdkSqsException("delete denied")
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<OperationException> {
+        val thrown = shouldThrow<SqsException> {
             template.queue(queueName).receive(String::class.java).singleOrNull()
         }
         thrown.cause shouldBe failure
@@ -504,7 +503,7 @@ class SqsTemplateTest {
                     )
             }
 
-        val thrown = shouldThrow<OperationException> {
+        val thrown = shouldThrow<SqsException> {
             template.queue(queueName).acknowledge(
                 listOf(
                     receivedMessage(),
@@ -542,7 +541,7 @@ class SqsTemplateTest {
         val failure = ReceiptHandleIsInvalid { message = "bad handle" }
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<OperationException> { template.queue(queueName).acknowledge(receivedMessage()) }
+        val thrown = shouldThrow<SqsException> { template.queue(queueName).acknowledge(receivedMessage()) }
         thrown.cause shouldBe failure
     }
 
@@ -552,7 +551,7 @@ class SqsTemplateTest {
         val failure = MessageNotInflight { }
         coEvery { client.changeMessageVisibility(any<ChangeMessageVisibilityRequest>()) } throws failure
 
-        val thrown = shouldThrow<OperationException> { template.queue(queueName).reject(receivedMessage()) }
+        val thrown = shouldThrow<SqsException> { template.queue(queueName).reject(receivedMessage()) }
         thrown.cause shouldBe failure
     }
 
@@ -608,10 +607,10 @@ class SqsTemplateTest {
 
     @Test
     fun `createQueue maps SqsException with cause`() = runTest {
-        val failure = SqsException("create denied")
+        val failure = SdkSqsException("create denied")
         coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
 
-        val thrown = shouldThrow<OperationException> { template.createQueue(queueName) }
+        val thrown = shouldThrow<SqsException> { template.createQueue(queueName) }
         thrown.cause shouldBe failure
     }
 }

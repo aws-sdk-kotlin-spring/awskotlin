@@ -8,9 +8,8 @@ import aws.sdk.kotlin.services.sqs.model.DeleteMessageBatchRequestEntry
 import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
-import aws.sdk.kotlin.services.sqs.model.SqsException
-import io.github.awskotlin.common.OperationException
 import kotlin.time.Duration
+import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
@@ -28,7 +27,7 @@ import kotlin.time.Duration
  * Modeled SDK errors are mapped to typed template errors with the original cause
  * preserved: `QueueDoesNotExist` becomes [QueueNotFoundException];
  * `ReceiptHandleIsInvalid`, `MessageNotInflight` and other [SqsException]s become
- * [OperationException].
+ * [SqsException].
  */
 class QueueOperations internal constructor(
     private val client: SqsClient,
@@ -38,7 +37,7 @@ class QueueOperations internal constructor(
 ) {
     /**
      * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
-     * invalid values throw [OperationException]), and the remaining options are set by
+     * invalid values throw [SqsException]), and the remaining options are set by
      * calling the option methods in the optional trailing [configure] lambda ([SendSpec]
      * receiver). A direct suspend terminal that returns the send result.
      */
@@ -73,7 +72,7 @@ class QueueOperations internal constructor(
 
     /**
      * Deletes the messages in a single batch request. When the SDK reports partial
-     * failures, [OperationException] is thrown naming the failed entries.
+     * failures, [SqsException] is thrown naming the failed entries.
      */
     suspend fun acknowledge(messages: List<SqsMessage<*>>) {
         if (messages.isEmpty()) return
@@ -92,7 +91,7 @@ class QueueOperations internal constructor(
         }
         val failed = response.failed.orEmpty()
         if (failed.isNotEmpty()) {
-            throw OperationException(
+            throw SqsException(
                 "Failed to delete ${failed.size} message(s) on $queueNameOrUrl: " +
                     failed.joinToString { it.message ?: "unknown error" }
             )
@@ -137,9 +136,9 @@ internal inline fun <R> mapSqsSdkErrors(queueNameOrUrl: String, operation: Strin
 } catch (e: QueueDoesNotExist) {
     throw QueueNotFoundException(queueNameOrUrl, e)
 } catch (e: ReceiptHandleIsInvalid) {
-    throw OperationException("Cannot $operation: receipt handle is invalid or expired", e)
+    throw SqsException("Cannot $operation: receipt handle is invalid or expired", e)
 } catch (e: MessageNotInflight) {
-    throw OperationException("Cannot $operation: message is not in flight", e)
-} catch (e: SqsException) {
-    throw OperationException("Failed to $operation on $queueNameOrUrl", e)
+    throw SqsException("Cannot $operation: message is not in flight", e)
+} catch (e: SdkSqsException) {
+    throw SqsException("Failed to $operation on $queueNameOrUrl", e)
 }

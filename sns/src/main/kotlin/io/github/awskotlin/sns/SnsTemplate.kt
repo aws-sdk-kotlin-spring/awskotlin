@@ -1,30 +1,29 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.model.CreateTopicResponse
-import aws.sdk.kotlin.services.sns.model.UnsubscribeResponse
 import aws.sdk.kotlin.services.sns.unsubscribe
 
 /**
  * Entry point for fluent SNS operations backed by the AWS SDK for Kotlin [SnsClient].
  *
- * Obtain topic-scoped operations with [topic]. The selector accepts a topic ARN only;
- * no implicit topic creation or name resolution is performed.
+ * Obtain topic-scoped operations with [topic]; the selector accepts a topic name or ARN
+ * and is resolved lazily on the first terminal. No implicit topic creation is performed.
  */
-class SnsTemplate(private val client: SnsClient) {
-    /** Returns operations scoped to the topic identified by [topicArn]. No request is made. */
-    fun topic(topicArn: String): TopicOperations = TopicOperations(client, topicArn)
+class SnsTemplate(
+    private val client: SnsClient,
+    private val topicResolver: SnsTopicResolver = SnsTopicResolver(client),
+) {
+    /** Returns operations scoped to the topic identified by [topicNameOrArn]. No request is made. */
+    fun topic(topicNameOrArn: String): TopicOperations = TopicOperations(client, topicResolver, topicNameOrArn)
 
     /**
-     * Creates a topic named [name]; options are set as properties in the optional [configure]
-     * lambda ([CreateTopicSpec] receiver). A direct suspend terminal returning the create
-     * response with the topic ARN. Creation is idempotent.
+     * Returns accumulating options for creating a topic named [name]. The suspend terminal
+     * [CreateTopicSpec.send] creates the topic and returns its ARN. Creation is idempotent.
      */
-    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): CreateTopicResponse =
-        CreateTopicSpec(client, name).apply(configure).execute()
+    fun createTopic(name: String): CreateTopicSpec = CreateTopicSpec(client, name)
 
     /** Cancels the subscription identified by [subscriptionArn]. */
-    suspend fun unsubscribe(subscriptionArn: String): UnsubscribeResponse = client.unsubscribe {
-        this.subscriptionArn = subscriptionArn
+    suspend fun unsubscribe(subscriptionArn: String) {
+        client.unsubscribe { this.subscriptionArn = subscriptionArn }
     }
 }

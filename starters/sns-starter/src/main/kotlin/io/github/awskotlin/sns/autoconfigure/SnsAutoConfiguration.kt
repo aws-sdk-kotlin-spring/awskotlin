@@ -6,6 +6,7 @@ import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
 import io.github.awskotlin.sns.SnsTemplate
+import io.github.awskotlin.sns.SnsTopicResolver
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -14,11 +15,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 
 /**
- * Auto-configuration for the AWS SDK for Kotlin SNS client and [SnsTemplate].
+ * Auto-configuration for the AWS SDK for Kotlin SNS client, [SnsTopicResolver] and
+ * [SnsTemplate].
  *
  * Disabled by either `awskotlin.enabled=false` or `awskotlin.sns.enabled=false`
  * (both checked by the single property condition below). User-provided
- * [SnsClient]/[SnsTemplate] beans always win.
+ * [SnsClient]/[SnsTopicResolver]/[SnsTemplate] beans always win.
  */
 @AutoConfiguration(after = [AwsKotlinAutoConfiguration::class])
 @ConditionalOnClass(SnsClient::class)
@@ -47,5 +49,10 @@ class SnsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun snsTemplate(client: SnsClient): SnsTemplate = SnsTemplate(client)
+    fun snsTopicResolver(client: SnsClient): SnsTopicResolver = SnsTopicResolver(client)
+
+    @Bean
+    @ConditionalOnMissingBean
+    fun snsTemplate(client: SnsClient, topicResolver: SnsTopicResolver): SnsTemplate =
+        SnsTemplate(client, topicResolver)
 }

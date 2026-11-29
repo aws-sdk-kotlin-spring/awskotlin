@@ -2,33 +2,48 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.createSecret
-import aws.sdk.kotlin.services.secretsmanager.model.CreateSecretResponse
 
 /**
- * Configuration receiver for [SecretOperations.create]. Options are set as properties inside
- * the create configuration lambda; the internal terminal [execute] sends the request and
- * propagates SDK exceptions unchanged.
+ * Accumulating options for a secret creation created by [SecretOperations.create]. Options
+ * are chained methods; the suspend terminal [send] creates the secret and maps the
+ * response to a [CreateSecretResult]. SDK exceptions propagate unchanged.
  */
 class CreateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
     private val secretId: String,
     private val secretValue: String,
 ) {
-    /** The secret description. */
-    var description: String? = null
+    private var description: String? = null
+    private var kmsKeyId: String? = null
+    private var forceOverwriteReplicaSecret: Boolean? = null
 
-    /** The KMS key used to encrypt the secret. */
-    var kmsKeyId: String? = null
+    /** Sets the secret description. */
+    fun description(description: String): CreateSecretSpec = apply { this.description = description }
+
+    /** Sets the KMS key used to encrypt the secret. */
+    fun kmsKeyId(kmsKeyId: String): CreateSecretSpec = apply { this.kmsKeyId = kmsKeyId }
 
     /** Allows overwriting an existing replica secret; when unset the SDK default (false) applies. */
-    var forceOverwriteReplicaSecret: Boolean? = null
+    fun forceOverwriteReplicaSecret(force: Boolean): CreateSecretSpec = apply { forceOverwriteReplicaSecret = force }
 
-    internal suspend fun execute(): CreateSecretResponse = client.createSecret {
-        name = this@CreateSecretSpec.secretId
-        secretString = secretValue
-        // Qualified references: unqualified names would resolve to the request builder's own properties.
-        this.description = this@CreateSecretSpec.description
-        this.kmsKeyId = this@CreateSecretSpec.kmsKeyId
-        this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
+    /**
+     * Creates the secret with the configured options.
+     *
+     * @throws IllegalStateException if the create response carries no ARN or name.
+     */
+    suspend fun send(): CreateSecretResult {
+        val response = client.createSecret {
+            name = this@CreateSecretSpec.secretId
+            secretString = secretValue
+            // Qualified references: unqualified names would resolve to the request builder's own properties.
+            this.description = this@CreateSecretSpec.description
+            this.kmsKeyId = this@CreateSecretSpec.kmsKeyId
+            this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
+        }
+        return CreateSecretResult(
+            arn = response.arn ?: throw IllegalStateException("CreateSecret returned no ARN for $secretId"),
+            name = response.name ?: throw IllegalStateException("CreateSecret returned no name for $secretId"),
+            versionId = response.versionId,
+        )
     }
 }

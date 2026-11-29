@@ -2,36 +2,34 @@ package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
 import aws.sdk.kotlin.services.sns.deleteTopic
-import aws.sdk.kotlin.services.sns.model.DeleteTopicResponse
-import aws.sdk.kotlin.services.sns.model.PublishResponse
-import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 
 /**
  * Topic-scoped SNS operations. Created via [SnsTemplate.topic].
  *
- * [publish] and [subscribe] are direct suspend terminals that accept an optional trailing
- * configuration lambda for rich options. All operations propagate SDK exceptions unchanged.
+ * The topic selector (name or ARN) is resolved lazily on the first terminal.
+ * [publish] and [subscribe] return accumulating specs whose options are chained
+ * methods; their `send()` terminals perform the request. All operations propagate
+ * SDK exceptions unchanged; an unresolvable topic name throws
+ * [SnsTopicNotFoundException].
  */
-class TopicOperations internal constructor(private val client: SnsClient, private val topicArn: String,) {
-    /**
-     * Publishes [message] to the topic; options are set as properties in the optional
-     * [configure] lambda ([PublishSpec] receiver).
-     */
-    suspend fun publish(message: String, configure: PublishSpec.() -> Unit = {}): PublishResponse =
-        PublishSpec(client, topicArn, message).apply(configure).execute()
+class TopicOperations internal constructor(
+    private val client: SnsClient,
+    private val topicResolver: SnsTopicResolver,
+    private val topicNameOrArn: String,
+) {
+    /** Returns accumulating options for publishing [message] to the topic. No request is made until [PublishSpec.send]. */
+    fun publish(message: String): PublishSpec = PublishSpec(client, topicResolver, topicNameOrArn, message)
 
     /**
-     * Subscribes [endpoint] using [protocol] (for example `email`, `sqs`, `https`); options
-     * are set as properties in the optional [configure] lambda ([SubscribeSpec] receiver).
+     * Returns accumulating options for subscribing [endpoint] using [protocol] (for example
+     * `email`, `sqs`, `https`). No request is made until [SubscribeSpec.send].
      */
-    suspend fun subscribe(
-        protocol: String,
-        endpoint: String,
-        configure: SubscribeSpec.() -> Unit = {},
-    ): SubscribeResponse = SubscribeSpec(client, topicArn, protocol, endpoint).apply(configure).execute()
+    fun subscribe(protocol: String, endpoint: String): SubscribeSpec =
+        SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint)
 
     /** Deletes the topic. */
-    suspend fun delete(): DeleteTopicResponse = client.deleteTopic {
-        topicArn = this@TopicOperations.topicArn
+    suspend fun delete() {
+        val topicArn = topicResolver.resolve(topicNameOrArn)
+        client.deleteTopic { this.topicArn = topicArn }
     }
 }

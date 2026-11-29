@@ -1,7 +1,5 @@
 package io.github.awskotlin.sns
 
-import aws.sdk.kotlin.services.sns.model.CreateTopicResponse
-import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.CreateQueueRequest
 import aws.sdk.kotlin.services.sqs.model.CreateQueueResponse
@@ -27,6 +25,8 @@ class SnsSqsFanOutTest {
     private val sns = mockk<SnsTemplate>()
     private val sqsClient = mockk<SqsClient>()
     private val topicOperations = mockk<TopicOperations>()
+    private val createTopicSpec = mockk<CreateTopicSpec>()
+    private val subscribeSpec = mockk<SubscribeSpec>()
 
     private val topicArn = "arn:aws:sns:us-east-1:000000000000:notifications"
     private val queueUrl = "https://sqs.us-east-1.amazonaws.com/000000000000/notifications"
@@ -36,11 +36,11 @@ class SnsSqsFanOutTest {
     private val createQueueRequest = slot<CreateQueueRequest>()
     private val getQueueAttributesRequest = slot<GetQueueAttributesRequest>()
     private val setQueueAttributesRequest = slot<SetQueueAttributesRequest>()
-    private val subscribeConfigure = slot<SubscribeSpec.() -> Unit>()
+    private val rawDeliveryArg = slot<Boolean>()
 
     private fun stubHappyPath() {
-        coEvery { sns.createTopic("notifications", any()) } returns
-            CreateTopicResponse { topicArn = this@SnsSqsFanOutTest.topicArn }
+        coEvery { sns.createTopic("notifications") } returns createTopicSpec
+        coEvery { createTopicSpec.send() } returns topicArn
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns
             CreateQueueResponse { queueUrl = this@SnsSqsFanOutTest.queueUrl }
         coEvery { sqsClient.getQueueAttributes(capture(getQueueAttributesRequest)) } returns
@@ -50,15 +50,12 @@ class SnsSqsFanOutTest {
         coEvery { sqsClient.setQueueAttributes(capture(setQueueAttributesRequest)) } returns
             SetQueueAttributesResponse { }
         every { sns.topic(topicArn) } returns topicOperations
-        coEvery { topicOperations.subscribe("sqs", queueArn, capture(subscribeConfigure)) } returns
-            SubscribeResponse { subscriptionArn = this@SnsSqsFanOutTest.subscriptionArn }
+        coEvery { topicOperations.subscribe("sqs", queueArn) } returns subscribeSpec
+        every { subscribeSpec.rawMessageDelivery(capture(rawDeliveryArg)) } returns subscribeSpec
+        coEvery { subscribeSpec.send() } returns subscriptionArn
     }
 
-    private fun capturedRawMessageDelivery(): Boolean? {
-        val spec = SubscribeSpec(mockk(relaxed = true), topicArn, "sqs", queueArn)
-        spec.apply(subscribeConfigure.captured)
-        return spec.rawMessageDelivery
-    }
+    private fun capturedRawMessageDelivery(): Boolean = rawDeliveryArg.captured
 
     @Test
     fun `initialize creates topic queue policy and subscription`() = runTest {
@@ -71,7 +68,7 @@ class SnsSqsFanOutTest {
         result.queueArn shouldBe queueArn
         result.subscriptionArn shouldBe subscriptionArn
 
-        coVerify { sns.createTopic("notifications", any()) }
+        coVerify { sns.createTopic("notifications") }
         createQueueRequest.captured.queueName shouldBe "notifications"
         getQueueAttributesRequest.captured.queueUrl shouldBe queueUrl
         getQueueAttributesRequest.captured.attributeNames shouldBe listOf(QueueAttributeName.QueueArn)
@@ -83,7 +80,8 @@ class SnsSqsFanOutTest {
         policy shouldContain "sqs:SendMessage"
         policy shouldContain "aws:SourceArn"
         verify { sns.topic(topicArn) }
-        coVerify { topicOperations.subscribe("sqs", queueArn, any()) }
+        coVerify { topicOperations.subscribe("sqs", queueArn) }
+        coVerify { subscribeSpec.send() }
         capturedRawMessageDelivery() shouldBe false
     }
 
@@ -101,8 +99,10 @@ class SnsSqsFanOutTest {
     }
 
     @Test
-    fun `null topicArn throws IllegalStateException`() = runTest {
-        coEvery { sns.createTopic("notifications", any()) } returns CreateTopicResponse { }
+    fun `createTopic failure propagates`() = runTest {
+        coEvery { sns.createTopic("notifications") } returns createTopicSpec
+        coEvery { createTopicSpec.send() } throws
+            IllegalStateException("CreateTopic returned no topicArn for notifications")
 
         shouldThrow<IllegalStateException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
@@ -111,8 +111,8 @@ class SnsSqsFanOutTest {
 
     @Test
     fun `null queueUrl throws IllegalStateException`() = runTest {
-        coEvery { sns.createTopic("notifications", any()) } returns
-            CreateTopicResponse { topicArn = this@SnsSqsFanOutTest.topicArn }
+        coEvery { sns.createTopic("notifications") } returns createTopicSpec
+        coEvery { createTopicSpec.send() } returns topicArn
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns CreateQueueResponse { }
 
         shouldThrow<IllegalStateException> {
@@ -122,8 +122,8 @@ class SnsSqsFanOutTest {
 
     @Test
     fun `null QueueArn throws IllegalStateException`() = runTest {
-        coEvery { sns.createTopic("notifications", any()) } returns
-            CreateTopicResponse { topicArn = this@SnsSqsFanOutTest.topicArn }
+        coEvery { sns.createTopic("notifications") } returns createTopicSpec
+        coEvery { createTopicSpec.send() } returns topicArn
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns
             CreateQueueResponse { queueUrl = this@SnsSqsFanOutTest.queueUrl }
         coEvery { sqsClient.getQueueAttributes(capture(getQueueAttributesRequest)) } returns

@@ -1,6 +1,5 @@
 package io.github.awskotlin.sqs.listener
 
-import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
 import io.github.awskotlin.sqs.QueueOperations
 import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsMessage
@@ -35,7 +34,9 @@ class SqsListenerAnnotationRegistrarTest {
     private fun stubQueue(name: String, url: String) {
         coEvery { resolver.resolve(name) } returns url
         every { template.queue(url) } returns operations
-        every { operations.receive(String::class.java, any()) } returns receiveSpec
+        every { operations.receive(String::class.java) } returns receiveSpec
+        every { receiveSpec.timeout(any()) } returns receiveSpec
+        every { receiveSpec.acknowledgement(any()) } returns receiveSpec
         coEvery { receiveSpec.singleOrNull() } coAnswers { awaitCancellation() }
     }
 
@@ -55,7 +56,7 @@ class SqsListenerAnnotationRegistrarTest {
         coVerify(exactly = 1) { resolver.resolve("a") }
         coVerify(exactly = 1) { resolver.resolve("b") }
         coVerify(exactly = 1) { resolver.resolve("c") }
-        coVerify(exactly = 3) { operations.receive(String::class.java, any()) }
+        coVerify(exactly = 3) { operations.receive(String::class.java) }
         coVerify(atLeast = 3) { receiveSpec.singleOrNull() }
         registrar.stop()
         registrar.isRunning shouldBe false
@@ -123,7 +124,7 @@ class SqsListenerAnnotationRegistrarTest {
         advanceUntilIdle()
 
         registrar.isRunning shouldBe false
-        coVerify(exactly = 3) { operations.receive(String::class.java, any()) }
+        coVerify(exactly = 3) { operations.receive(String::class.java) }
         coVerify(atLeast = 3) { receiveSpec.singleOrNull() }
     }
 
@@ -267,7 +268,9 @@ class SqsListenerAnnotationRegistrarTest {
         val spec = mockk<ReceiveSpec<String>>()
         coEvery { resolver.resolve(name) } returns url
         every { template.queue(url) } returns queueOperations
-        every { queueOperations.receive(String::class.java, any()) } returns spec
+        every { queueOperations.receive(String::class.java) } returns spec
+        every { spec.timeout(any()) } returns spec
+        every { spec.acknowledgement(any()) } returns spec
         var delivered = false
         coEvery { spec.singleOrNull() } coAnswers {
             if (delivered) {
@@ -277,7 +280,7 @@ class SqsListenerAnnotationRegistrarTest {
                 message
             }
         }
-        coEvery { queueOperations.acknowledge(message) } returns DeleteMessageResponse { }
+        coEvery { queueOperations.acknowledge(message) } returns Unit
         return queueOperations
     }
 

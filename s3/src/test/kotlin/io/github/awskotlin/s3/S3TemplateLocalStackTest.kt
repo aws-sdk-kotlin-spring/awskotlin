@@ -4,11 +4,12 @@ import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.createBucket
 import aws.sdk.kotlin.services.s3.deleteBucket
-import aws.smithy.kotlin.runtime.content.ByteStream
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -84,17 +85,17 @@ class S3TemplateLocalStackTest {
 
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
-        bucket.`object`(key).put(ByteStream.fromBytes(bytes)) { contentType = "text/plain" }
+        bucket.objectAt(key).put(bytes).contentType("text/plain").send()
 
-        bucket.`object`(key).get().bytes() shouldBe bytes
+        bucket.objectAt(key).get().bytes() shouldBe bytes
 
         val listed = bucket.listObjects("docs/").page()
-        listed.contents.shouldNotBeNull().map { it.key } shouldContainExactly listOf(key)
+        listed.contents.map { it.key } shouldContainExactly listOf(key)
 
-        bucket.`object`(key).delete()
+        bucket.objectAt(key).delete()
 
         val afterDelete = bucket.listObjects("docs/").page()
-        (afterDelete.contents ?: emptyList()) shouldBe emptyList()
+        afterDelete.contents shouldBe emptyList()
     }
 
     @Test
@@ -106,11 +107,30 @@ class S3TemplateLocalStackTest {
     fun `get returns the exact bytes stored`() = runBlocking<Unit> {
         val key = "binary/data.bin"
         val bytes = ByteArray(256) { it.toByte() }
-        val objectOps = template.bucket(bucketName).`object`(key)
-        objectOps.put(ByteStream.fromBytes(bytes))
+        val objectOps = template.bucket(bucketName).objectAt(key)
+        objectOps.put(bytes).send()
 
         objectOps.get().bytes() shouldBe bytes
 
         objectOps.delete()
+    }
+
+    @Test
+    fun `copyTo copies an object and deleteObjects removes keys in a batch`() = runBlocking<Unit> {
+        val bucket = template.bucket(bucketName)
+
+        bucket.objectAt("src/a.txt").put("aaa").send()
+        bucket.objectAt("src/b.txt").put("bbb").send()
+
+        bucket.objectAt("src/a.txt").copyTo("dst/a.txt").send()
+
+        bucket.objectAt("dst/a.txt").exists() shouldBe true
+        bucket.objectAt("dst/a.txt").get().string() shouldBe "aaa"
+
+        val result = bucket.deleteObjects(listOf("src/a.txt", "src/b.txt", "dst/a.txt"))
+        result.errors shouldHaveSize 0
+        result.deleted.map { it.key } shouldContainExactly listOf("src/a.txt", "src/b.txt", "dst/a.txt")
+
+        bucket.listObjects().flow().map { it.key }.toList() shouldBe emptyList()
     }
 }

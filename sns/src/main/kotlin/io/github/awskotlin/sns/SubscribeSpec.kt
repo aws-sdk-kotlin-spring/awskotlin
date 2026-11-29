@@ -1,21 +1,26 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sns.setSubscriptionAttributes
 import aws.sdk.kotlin.services.sns.subscribe
 
 /**
- * Configuration receiver for [TopicOperations.subscribe]. Options are set as properties inside
- * the subscribe configuration lambda; the internal terminal [execute] sends the request.
- * SDK exceptions are propagated unchanged.
+ * Accumulating options for a subscribe created by [TopicOperations.subscribe]. Options are
+ * chained methods; the suspend terminal [send] subscribes the endpoint and returns the
+ * subscription ARN (which may be the literal `"pending confirmation"`). SDK exceptions
+ * are propagated unchanged.
  */
 class SubscribeSpec internal constructor(
     private val client: SnsClient,
-    private val topicArn: String,
+    private val topicResolver: SnsTopicResolver,
+    private val topicNameOrArn: String,
     private val protocol: String,
     private val endpoint: String,
 ) {
+    private var rawMessageDelivery: Boolean? = null
+    private var attributes: Map<String, String>? = null
+    private var returnSubscriptionArn: Boolean? = null
+
     /**
      * Sets the subscription's `RawMessageDelivery` attribute after subscribing, for
      * SNS -> SQS fan-out. When unset, the attribute is not touched.
@@ -28,41 +33,41 @@ class SubscribeSpec internal constructor(
      * The queue must exist and its policy must allow the topic to send messages to it
      * (`sqs:SendMessage` with an `aws:SourceArn` condition on this topic).
      */
-    var rawMessageDelivery: Boolean? = null
+    fun rawMessageDelivery(enabled: Boolean = true): SubscribeSpec = apply { rawMessageDelivery = enabled }
 
-    /** Subscription attributes sent with the subscribe request. */
-    var attributes: Map<String, String>? = null
+    /** Sets subscription attributes sent with the subscribe request. */
+    fun attributes(attributes: Map<String, String>): SubscribeSpec = apply { this.attributes = attributes }
 
     /** Controls whether the subscribe response returns the subscription ARN immediately. */
-    var returnSubscriptionArn: Boolean? = null
+    fun returnSubscriptionArn(returnArn: Boolean): SubscribeSpec = apply { returnSubscriptionArn = returnArn }
 
     /**
      * Subscribes the endpoint and, when [rawMessageDelivery] was set, updates the
      * subscription's `RawMessageDelivery` attribute in a second request.
      *
-     * @throws IllegalStateException if [rawMessageDelivery] was set but the subscribe
-     * response carries no subscription ARN.
+     * @throws IllegalStateException if the subscribe response carries no subscription ARN.
      */
-    internal suspend fun execute(): SubscribeResponse {
+    suspend fun send(): String {
+        val topicArn = topicResolver.resolve(topicNameOrArn)
         val response = client.subscribe {
-            topicArn = this@SubscribeSpec.topicArn
+            this.topicArn = topicArn
             this.protocol = this@SubscribeSpec.protocol
             this.endpoint = this@SubscribeSpec.endpoint
             this@SubscribeSpec.attributes?.let { this.attributes = it }
             this@SubscribeSpec.returnSubscriptionArn?.let { this.returnSubscriptionArn = it }
         }
-        val rawDelivery = rawMessageDelivery ?: return response
-        val subArn =
-            response.subscriptionArn
-                ?: throw IllegalStateException(
-                    "SNS subscribe for endpoint $endpoint returned no subscriptionArn; " +
-                        "cannot set RawMessageDelivery"
-                )
-        client.setSubscriptionAttributes {
-            subscriptionArn = subArn
-            attributeName = "RawMessageDelivery"
-            attributeValue = rawDelivery.toString()
+        val subArn = response.subscriptionArn
+            ?: throw IllegalStateException(
+                "SNS subscribe for endpoint $endpoint returned no subscriptionArn"
+            )
+        val rawDelivery = rawMessageDelivery
+        if (rawDelivery != null) {
+            client.setSubscriptionAttributes {
+                subscriptionArn = subArn
+                attributeName = "RawMessageDelivery"
+                attributeValue = rawDelivery.toString()
+            }
         }
-        return response
+        return subArn
     }
 }

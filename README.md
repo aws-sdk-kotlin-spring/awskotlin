@@ -47,7 +47,7 @@ Send and receive messages with the auto-configured `SqsTemplate`:
 ```kotlin
 @Service
 class OrderMessaging(private val sqs: SqsTemplate) {
-    suspend fun send(event: OrderEvent) = sqs.queue("orders").send(event)
+    suspend fun send(event: OrderEvent) = sqs.queue("orders").message(event).send()
 }
 
 @Component
@@ -59,11 +59,11 @@ class OrderListener {
 }
 ```
 
-S3 works the same way with `S3Template`:
+S3 works the same way with `S3Template` — chained options, outcome-shaped terminals:
 
 ```kotlin
-s3.bucket("my-bucket").`object`("hello.txt").put(ByteStream.fromString("Hello"))
-val bytes: ByteArray? = s3.bucket("my-bucket").`object`("hello.txt").get().bytes()
+s3.bucket("my-bucket").objectAt("hello.txt").put("Hello").contentType("text/plain").send()
+val bytes: ByteArray? = s3.bucket("my-bucket").objectAt("hello.txt").get().bytes()
 ```
 
 See the [examples](https://github.com/aws-sdk-kotlin-spring/examples) repository for a runnable Spring Boot application.

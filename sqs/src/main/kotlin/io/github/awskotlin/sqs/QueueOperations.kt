@@ -3,26 +3,24 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.changeMessageVisibility
 import aws.sdk.kotlin.services.sqs.deleteMessage
-import aws.sdk.kotlin.services.sqs.model.ChangeMessageVisibilityResponse
-import aws.sdk.kotlin.services.sqs.model.CreateQueueResponse
-import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
+import aws.sdk.kotlin.services.sqs.deleteMessageBatch
+import aws.sdk.kotlin.services.sqs.model.DeleteMessageBatchRequestEntry
 import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
-import aws.sdk.kotlin.services.sqs.model.SendMessageResponse
 import aws.sdk.kotlin.services.sqs.model.SqsException
 
 /**
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
  *
- * Standard queues only; no implicit queue creation.
+ * Standard queues only; no implicit queue creation. The selector (queue name or URL)
+ * is resolved lazily on the first terminal.
  *
- * [send] is a suspend terminal that executes the request directly and accepts an
- * optional trailing configuration lambda ([SendSpec] receiver) for rich options.
- * [receive] returns a [ReceiveSpec] configured by an optional lambda; its terminals
- * [ReceiveSpec.single], [ReceiveSpec.singleOrNull] and [ReceiveSpec.list] perform the
- * request. [create] is a suspend terminal with an optional [CreateQueueSpec] lambda;
- * [acknowledge] and [reject] execute directly.
+ * [message] and [create] return accumulating specs whose options are chained methods;
+ * their `send()` terminals perform the request. [receive] returns a [ReceiveSpec]
+ * configured by chained methods; its terminals [ReceiveSpec.single],
+ * [ReceiveSpec.singleOrNull], [ReceiveSpec.list] and [ReceiveSpec.flow] perform the
+ * request. [url], [exists], [acknowledge] and [reject] execute directly.
  *
  * Modeled SDK errors are mapped to typed template errors with the original cause
  * preserved: `QueueDoesNotExist` becomes [SqsQueueNotFoundException];
@@ -35,38 +33,70 @@ class QueueOperations internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
 ) {
-    /**
-     * Creates this queue (the selector is used as the queue name); options are set as
-     * properties in the optional [configure] lambda ([CreateQueueSpec] receiver). A direct
-     * suspend terminal that returns the create response with the queue URL.
-     */
-    suspend fun create(configure: CreateQueueSpec.() -> Unit = {}): CreateQueueResponse =
-        CreateQueueSpec(client, queueNameOrUrl).apply(configure).execute()
-
-    /** Sends [payload]; options are set as properties in the optional [configure] lambda. */
-    suspend fun send(payload: Any, configure: SendSpec.() -> Unit = {},): SendMessageResponse =
-        SendSpec(client, converter, queueResolver, queueNameOrUrl, payload).apply(configure).execute()
+    /** Returns accumulating options for sending [payload]. No request is made until [SendSpec.send]. */
+    fun message(payload: Any): SendSpec = SendSpec(client, converter, queueResolver, queueNameOrUrl, payload)
 
     /**
-     * Returns a [ReceiveSpec] for receiving messages converted to [targetType]; options are
-     * set as properties in the optional [configure] lambda. Terminate with
-     * [ReceiveSpec.single] (one message, throws if empty), [ReceiveSpec.singleOrNull]
-     * (one message or `null`), or [ReceiveSpec.list] (a batch). No request is made until a
-     * terminal is called.
+     * Returns accumulating options for receiving messages converted to [targetType].
+     * No request is made until [ReceiveSpec.single] (one message, throws if empty),
+     * [ReceiveSpec.singleOrNull] (one message or `null`), [ReceiveSpec.list] (a batch)
+     * or [ReceiveSpec.flow] (polled batches until an empty poll).
      */
-    fun <T : Any> receive(targetType: Class<T>, configure: ReceiveSpec<T>.() -> Unit = {},): ReceiveSpec<T> =
-        ReceiveSpec(client, converter, queueResolver, queueNameOrUrl, targetType).apply(configure)
+    fun <T : Any> receive(targetType: Class<T>): ReceiveSpec<T> =
+        ReceiveSpec(client, converter, queueResolver, queueNameOrUrl, targetType)
+
+    /** Returns accumulating options for creating this queue (the selector is used as the queue name). */
+    fun create(): CreateQueueSpec = CreateQueueSpec(client, queueNameOrUrl)
+
+    /** Returns the resolved queue URL for the selector. */
+    suspend fun url(): String = queueResolver.resolve(queueNameOrUrl)
+
+    /** Returns `true` when the queue exists; resolution failure maps to `false`. */
+    suspend fun exists(): Boolean = try {
+        queueResolver.resolve(queueNameOrUrl)
+        true
+    } catch (e: SqsQueueNotFoundException) {
+        false
+    }
 
     /** Deletes the message from the queue using its receipt handle. */
-    suspend fun acknowledge(message: SqsMessage<*>): DeleteMessageResponse {
+    suspend fun acknowledge(message: SqsMessage<*>) {
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
-        return deleteSqsMessage(client, queueUrl, message.receiptHandle, queueNameOrUrl)
+        deleteSqsMessage(client, queueUrl, message.receiptHandle, queueNameOrUrl)
+    }
+
+    /**
+     * Deletes the messages in a single batch request. When the SDK reports partial
+     * failures, [SqsOperationException] is thrown naming the failed entries.
+     */
+    suspend fun acknowledge(messages: List<SqsMessage<*>>) {
+        if (messages.isEmpty()) return
+        val queueUrl = queueResolver.resolve(queueNameOrUrl)
+        val response = mapSqsSdkErrors(queueNameOrUrl, "delete messages") {
+            client.deleteMessageBatch {
+                this.queueUrl = queueUrl
+                entries =
+                    messages.mapIndexed { index, message ->
+                        DeleteMessageBatchRequestEntry {
+                            id = (index + 1).toString()
+                            receiptHandle = message.receiptHandle
+                        }
+                    }
+            }
+        }
+        val failed = response.failed.orEmpty()
+        if (failed.isNotEmpty()) {
+            throw SqsOperationException(
+                "Failed to delete ${failed.size} message(s) on $queueNameOrUrl: " +
+                    failed.joinToString { it.message ?: "unknown error" }
+            )
+        }
     }
 
     /** Makes the message immediately visible again by setting its visibility timeout to 0. */
-    suspend fun reject(message: SqsMessage<*>): ChangeMessageVisibilityResponse {
+    suspend fun reject(message: SqsMessage<*>) {
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
-        return mapSqsSdkErrors(queueNameOrUrl, "reject message") {
+        mapSqsSdkErrors(queueNameOrUrl, "reject message") {
             client.changeMessageVisibility {
                 this.queueUrl = queueUrl
                 receiptHandle = message.receiptHandle
@@ -77,9 +107,7 @@ class QueueOperations internal constructor(
 }
 
 /** Reified convenience overload of [QueueOperations.receive]. */
-inline fun <reified T : Any> QueueOperations.receive(
-    noinline configure: ReceiveSpec<T>.() -> Unit = {},
-): ReceiveSpec<T> = receive(T::class.java, configure)
+inline fun <reified T : Any> QueueOperations.receive(): ReceiveSpec<T> = receive(T::class.java)
 
 internal const val MAX_DELAY_SECONDS = 900L
 internal const val MAX_WAIT_TIME_SECONDS = 20L
@@ -89,10 +117,12 @@ internal suspend fun deleteSqsMessage(
     queueUrl: String,
     receiptHandle: String,
     queueNameOrUrl: String = queueUrl,
-): DeleteMessageResponse = mapSqsSdkErrors(queueNameOrUrl, "delete message") {
-    client.deleteMessage {
-        this.queueUrl = queueUrl
-        this.receiptHandle = receiptHandle
+) {
+    mapSqsSdkErrors(queueNameOrUrl, "delete message") {
+        client.deleteMessage {
+            this.queueUrl = queueUrl
+            this.receiptHandle = receiptHandle
+        }
     }
 }
 

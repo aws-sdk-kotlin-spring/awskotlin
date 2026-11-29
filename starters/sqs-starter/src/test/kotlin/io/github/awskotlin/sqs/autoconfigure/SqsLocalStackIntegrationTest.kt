@@ -89,38 +89,38 @@ class SqsLocalStackIntegrationTest {
     fun `template send and AUTO receive round trip deletes the message`() = runBlocking<Unit> {
         val queue = newQueue()
         val operations = template.queue(queue)
-        operations.send("hello-auto")
+        operations.message("hello-auto").send()
 
-        val received = operations.receive(String::class.java) { timeout = 10.seconds }.singleOrNull()
+        val received = operations.receive(String::class.java).timeout(10.seconds).singleOrNull()
         received.shouldNotBeNull().payload shouldBe "hello-auto"
 
         // AUTO acknowledgement already deleted the message; a short poll finds nothing.
-        operations.receive(String::class.java) { timeout = 2.seconds }.singleOrNull() shouldBe null
+        operations.receive(String::class.java).timeout(2.seconds).singleOrNull() shouldBe null
     }
 
     @Test
     fun `manual acknowledge deletes and reject makes the message visible again`() = runBlocking<Unit> {
         val queue = newQueue()
         val operations = template.queue(queue)
-        operations.send("hello-manual")
+        operations.message("hello-manual").send()
 
-        val first = operations.receive(String::class.java) {
-            timeout = 10.seconds
-            acknowledgement = SqsAcknowledgementMode.MANUAL
-        }.singleOrNull()
+        val first = operations.receive(String::class.java)
+            .timeout(10.seconds)
+            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .singleOrNull()
         first.shouldNotBeNull().payload shouldBe "hello-manual"
 
         // reject sets visibility timeout 0, so the same message can be received again.
         operations.reject(first)
-        val redelivered = operations.receive(String::class.java) {
-            timeout = 10.seconds
-            acknowledgement = SqsAcknowledgementMode.MANUAL
-        }.singleOrNull()
+        val redelivered = operations.receive(String::class.java)
+            .timeout(10.seconds)
+            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .singleOrNull()
         redelivered.shouldNotBeNull().payload shouldBe "hello-manual"
         redelivered.messageId shouldBe first.messageId
 
         operations.acknowledge(redelivered)
-        operations.receive(String::class.java) { timeout = 2.seconds }.singleOrNull() shouldBe null
+        operations.receive(String::class.java).timeout(2.seconds).singleOrNull() shouldBe null
     }
 
     @Test
@@ -131,12 +131,12 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(AutoAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.queue(AUTO_ACK_QUEUE).send("hello-listener") }
+            runBlocking { springTemplate.queue(AUTO_ACK_QUEUE).message("hello-listener").send() }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-listener") }
 
             // No Acknowledge parameter: the container deleted the message after invocation.
             runBlocking {
-                springTemplate.queue(AUTO_ACK_QUEUE).receive(String::class.java) { timeout = 2.seconds }.singleOrNull()
+                springTemplate.queue(AUTO_ACK_QUEUE).receive(String::class.java).timeout(2.seconds).singleOrNull()
             } shouldBe null
         }
     }
@@ -149,14 +149,14 @@ class SqsLocalStackIntegrationTest {
             val listener = context.getBean(ManualAckListener::class.java)
             val springTemplate = context.getBean(SqsTemplate::class.java)
 
-            runBlocking { springTemplate.queue(MANUAL_ACK_QUEUE).send("hello-manual-listener") }
+            runBlocking { springTemplate.queue(MANUAL_ACK_QUEUE).message("hello-manual-listener").send() }
             await.atMost(Duration.ofSeconds(30)).until { listener.received.contains("hello-manual-listener") }
 
             // Acknowledge.accept() deleted the message; nothing is redelivered.
             runBlocking {
-                springTemplate.queue(MANUAL_ACK_QUEUE).receive(String::class.java) {
-                    timeout = 2.seconds
-                }.singleOrNull()
+                springTemplate.queue(MANUAL_ACK_QUEUE).receive(String::class.java)
+                    .timeout(2.seconds)
+                    .singleOrNull()
             } shouldBe null
         }
     }

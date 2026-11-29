@@ -3,20 +3,26 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageSystemAttributeName
 import aws.sdk.kotlin.services.sqs.receiveMessage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Configuration receiver returned by [QueueOperations.receive]. Options are set as
- * properties inside the receive configuration lambda; the terminals [single],
- * [singleOrNull] and [list] perform the request.
+ * Accumulating options for a receive created by [QueueOperations.receive]. Options
+ * are chained methods; the terminals [single], [singleOrNull], [list] and [flow]
+ * perform the request.
  *
  * Standard queues only; no implicit queue creation.
  *
  * [timeout] is clamped to 0..20 seconds for long polling; negative values throw
- * [SqsOperationException]. [SqsAcknowledgementMode.AUTO] deletes each message
- * after successful conversion; [SqsAcknowledgementMode.MANUAL] leaves messages
- * in flight. Conversion failures never delete any message.
+ * [SqsOperationException]. [SqsAcknowledgementMode.AUTO] deletes each message after
+ * successful conversion; [SqsAcknowledgementMode.MANUAL] leaves messages in flight.
+ * Conversion failures are governed by [onConversionError]: with
+ * [ConversionErrorPolicy.FAIL] (the default) they throw
+ * [SqsMessageConversionException] and delete nothing; with
+ * [ConversionErrorPolicy.SKIP] the failed messages are dropped from the results and
+ * left in the queue — they are never deleted in that mode.
  */
 class ReceiveSpec<T : Any> internal constructor(
     private val client: SqsClient,
@@ -25,17 +31,30 @@ class ReceiveSpec<T : Any> internal constructor(
     private val queueNameOrUrl: String,
     private val targetType: Class<T>,
 ) {
-    /** The long-poll wait time (default 10 seconds, clamped to 0..20). */
-    var timeout: Duration = 10.seconds
+    private var timeout: Duration = 10.seconds
+    private var acknowledgement: SqsAcknowledgementMode = SqsAcknowledgementMode.AUTO
+    private var maxMessages: Int = 10
+    private var visibilityTimeout: Duration? = null
+    private var conversionErrorPolicy: ConversionErrorPolicy = ConversionErrorPolicy.FAIL
 
-    /** The acknowledgement mode (default [SqsAcknowledgementMode.AUTO]). */
-    var acknowledgement: SqsAcknowledgementMode = SqsAcknowledgementMode.AUTO
+    /** Sets the long-poll wait time (default 10 seconds, clamped to 0..20). */
+    fun timeout(timeout: Duration): ReceiveSpec<T> = apply { this.timeout = timeout }
 
-    /** The maximum number of messages fetched by [list] (1..10, default 10). */
-    var maxMessages: Int = 10
+    /** Sets the acknowledgement mode (default [SqsAcknowledgementMode.AUTO]). */
+    fun acknowledgement(acknowledgement: SqsAcknowledgementMode): ReceiveSpec<T> = apply {
+        this.acknowledgement = acknowledgement
+    }
 
-    /** The visibility timeout applied to received messages. */
-    var visibilityTimeout: Duration? = null
+    /** Sets the maximum number of messages fetched per poll (1..10, default 10). */
+    fun maxMessages(maxMessages: Int): ReceiveSpec<T> = apply { this.maxMessages = maxMessages }
+
+    /** Sets the visibility timeout applied to received messages. */
+    fun visibilityTimeout(visibilityTimeout: Duration): ReceiveSpec<T> = apply {
+        this.visibilityTimeout = visibilityTimeout
+    }
+
+    /** Sets how conversion failures are handled (default [ConversionErrorPolicy.FAIL]). */
+    fun onConversionError(policy: ConversionErrorPolicy): ReceiveSpec<T> = apply { conversionErrorPolicy = policy }
 
     /**
      * Receives a single message converted to [T]; throws [NoSuchElementException] when the
@@ -48,6 +67,19 @@ class ReceiveSpec<T : Any> internal constructor(
 
     /** Receives up to [maxMessages] messages converted to [T]; may be empty. */
     suspend fun list(): List<SqsMessage<T>> = poll(maxMessages)
+
+    /**
+     * Returns a cold flow of received messages. Each poll requests up to [maxMessages]
+     * messages with the configured long-poll timeout; the flow emits every converted
+     * message and completes after an empty poll.
+     */
+    fun flow(): Flow<SqsMessage<T>> = flow {
+        while (true) {
+            val batch = poll(maxMessages)
+            batch.forEach { emit(it) }
+            if (batch.isEmpty()) break
+        }
+    }
 
     private suspend fun poll(count: Int): List<SqsMessage<T>> {
         if (timeout.isNegative()) {
@@ -68,11 +100,18 @@ class ReceiveSpec<T : Any> internal constructor(
                 messageSystemAttributeNames = listOf(MessageSystemAttributeName.All)
             }
         }
-        // Convert ALL messages before any delete: a conversion failure must leave every message in the queue.
-        val messages = response.messages.orEmpty().map { message ->
+        // Convert all messages before any delete: with the FAIL policy a conversion failure
+        // must leave every message in the queue.
+        val messages = response.messages.orEmpty().mapNotNull { message ->
             val body = message.body ?: ""
+            val payload = try {
+                converter.fromBody(body, targetType)
+            } catch (e: SqsMessageConversionException) {
+                if (conversionErrorPolicy == ConversionErrorPolicy.SKIP) return@mapNotNull null
+                throw e
+            }
             SqsMessage(
-                payload = converter.fromBody(body, targetType),
+                payload = payload,
                 messageId = message.messageId ?: "",
                 receiptHandle = message.receiptHandle ?: "",
                 body = body,

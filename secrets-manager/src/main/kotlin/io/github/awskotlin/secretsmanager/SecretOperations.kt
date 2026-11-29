@@ -1,46 +1,33 @@
 package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
-import aws.sdk.kotlin.services.secretsmanager.deleteSecret
-import aws.sdk.kotlin.services.secretsmanager.getSecretValue
-import aws.sdk.kotlin.services.secretsmanager.model.CreateSecretResponse
-import aws.sdk.kotlin.services.secretsmanager.model.DeleteSecretResponse
-import aws.sdk.kotlin.services.secretsmanager.model.GetSecretValueResponse
-import aws.sdk.kotlin.services.secretsmanager.model.UpdateSecretResponse
 
 /**
  * Secret-scoped Secrets Manager operations. Created via [SecretsManagerTemplate.secret].
  *
- * Operations map directly to the matching SDK requests and propagate SDK exceptions
- * unchanged. [create] and [update] are direct suspend terminals that accept an optional
- * trailing configuration lambda for rich options.
+ * [get], [create], [update] and [delete] return accumulating specs whose options are
+ * chained methods; their terminals ([GetSecretSpec.string]/[GetSecretSpec.bytes] or
+ * `send()`) perform the request. SDK exceptions propagate unchanged.
  */
 class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String,) {
-    /** Retrieves the secret value. */
-    suspend fun get(): GetSecretValueResponse = client.getSecretValue {
-        secretId = this@SecretOperations.secretId
-    }
+    /**
+     * Returns accumulating options for retrieving the secret value. No request is made until
+     * [GetSecretSpec.string] or [GetSecretSpec.bytes].
+     */
+    fun get(): GetSecretSpec = GetSecretSpec(client, secretId)
 
     /**
-     * Creates a new secret named [secretId] with the given [secretValue]; options are set as
-     * properties in the optional [configure] lambda ([CreateSecretSpec] receiver).
+     * Returns accumulating options for creating a new secret named [secretId] with the given
+     * [secretValue]. No request is made until [CreateSecretSpec.send].
      */
-    suspend fun create(secretValue: String, configure: CreateSecretSpec.() -> Unit = {}): CreateSecretResponse =
-        CreateSecretSpec(client, secretId, secretValue).apply(configure).execute()
+    fun create(secretValue: String): CreateSecretSpec = CreateSecretSpec(client, secretId, secretValue)
 
     /**
-     * Updates the value of the existing secret [secretId] to [secretValue]; options are set as
-     * properties in the optional [configure] lambda ([UpdateSecretSpec] receiver).
+     * Returns accumulating options for updating the value of the existing secret [secretId] to
+     * [secretValue]. No request is made until [UpdateSecretSpec.send].
      */
-    suspend fun update(secretValue: String, configure: UpdateSecretSpec.() -> Unit = {}): UpdateSecretResponse =
-        UpdateSecretSpec(client, secretId, secretValue).apply(configure).execute()
+    fun update(secretValue: String): UpdateSecretSpec = UpdateSecretSpec(client, secretId, secretValue)
 
-    /**
-     * Deletes the secret [secretId]. When [forceDeleteWithoutRecovery] is `true` the secret
-     * is deleted immediately without a recovery window; otherwise the SDK default applies.
-     */
-    suspend fun delete(forceDeleteWithoutRecovery: Boolean = false): DeleteSecretResponse = client.deleteSecret {
-        secretId = this@SecretOperations.secretId
-        this.forceDeleteWithoutRecovery = forceDeleteWithoutRecovery
-    }
+    /** Returns accumulating options for deleting the secret [secretId]. No request is made until [DeleteSecretSpec.send]. */
+    fun delete(): DeleteSecretSpec = DeleteSecretSpec(client, secretId)
 }

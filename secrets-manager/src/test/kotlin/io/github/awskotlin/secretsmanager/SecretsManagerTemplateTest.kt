@@ -12,6 +12,7 @@ import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException
 import aws.sdk.kotlin.services.secretsmanager.model.UpdateSecretRequest
 import aws.sdk.kotlin.services.secretsmanager.model.UpdateSecretResponse
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -24,26 +25,60 @@ class SecretsManagerTemplateTest {
     private val template = SecretsManagerTemplate(client)
 
     @Test
-    fun `get builds GetSecretValueRequest with secretId and returns the response`() = runTest {
+    fun `get string builds GetSecretValueRequest with secretId and returns the secret string`() = runTest {
         val request = slot<GetSecretValueRequest>()
-        val response = GetSecretValueResponse { secretString = "s3cr3t" }
-        coEvery { client.getSecretValue(capture(request)) } returns response
+        coEvery { client.getSecretValue(capture(request)) } returns GetSecretValueResponse { secretString = "s3cr3t" }
 
-        val result = template.secret("my-secret").get()
+        val result = template.secret("my-secret").get().string()
 
-        result shouldBe response
+        result shouldBe "s3cr3t"
         request.captured.secretId shouldBe "my-secret"
+        request.captured.versionId shouldBe null
+        request.captured.versionStage shouldBe null
     }
 
     @Test
-    fun `create builds CreateSecretRequest with name and secretString`() = runTest {
+    fun `get string returns null for a binary secret`() = runTest {
+        coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } returns
+            GetSecretValueResponse { secretBinary = byteArrayOf(1, 2, 3) }
+
+        template.secret("my-secret").get().string().shouldBeNull()
+    }
+
+    @Test
+    fun `get bytes returns the secret binary`() = runTest {
+        val bytes = byteArrayOf(1, 2, 3)
+        coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } returns
+            GetSecretValueResponse { secretBinary = bytes }
+
+        template.secret("my-secret").get().bytes() shouldBe bytes
+    }
+
+    @Test
+    fun `get passes versionId and versionStage`() = runTest {
+        val request = slot<GetSecretValueRequest>()
+        coEvery { client.getSecretValue(capture(request)) } returns GetSecretValueResponse { secretString = "v" }
+
+        template.secret("my-secret").get().versionId("v-1").versionStage("AWSCURRENT").string()
+
+        request.captured.versionId shouldBe "v-1"
+        request.captured.versionStage shouldBe "AWSCURRENT"
+    }
+
+    @Test
+    fun `create builds CreateSecretRequest and maps the response`() = runTest {
         val request = slot<CreateSecretRequest>()
-        val response = CreateSecretResponse { name = "my-secret" }
-        coEvery { client.createSecret(capture(request)) } returns response
+        val arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret"
+        coEvery { client.createSecret(capture(request)) } returns
+            CreateSecretResponse {
+                this.arn = arn
+                name = "my-secret"
+                versionId = "v-1"
+            }
 
-        val result = template.secret("my-secret").create("s3cr3t")
+        val result = template.secret("my-secret").create("s3cr3t").send()
 
-        result shouldBe response
+        result shouldBe CreateSecretResult(arn = arn, name = "my-secret", versionId = "v-1")
         request.captured.name shouldBe "my-secret"
         request.captured.secretString shouldBe "s3cr3t"
         request.captured.description shouldBe null
@@ -54,16 +89,20 @@ class SecretsManagerTemplateTest {
     @Test
     fun `create spec applies description kmsKeyId and forceOverwriteReplicaSecret`() = runTest {
         val request = slot<CreateSecretRequest>()
-        val response = CreateSecretResponse { name = "my-secret" }
-        coEvery { client.createSecret(capture(request)) } returns response
+        val arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret"
+        coEvery { client.createSecret(capture(request)) } returns
+            CreateSecretResponse {
+                this.arn = arn
+                name = "my-secret"
+            }
 
-        val result = template.secret("my-secret").create("s3cr3t") {
-            description = "payments api key"
-            kmsKeyId = "alias/payments"
-            forceOverwriteReplicaSecret = true
-        }
+        val result = template.secret("my-secret").create("s3cr3t")
+            .description("payments api key")
+            .kmsKeyId("alias/payments")
+            .forceOverwriteReplicaSecret(true)
+            .send()
 
-        result shouldBe response
+        result.arn shouldBe arn
         request.captured.name shouldBe "my-secret"
         request.captured.secretString shouldBe "s3cr3t"
         request.captured.description shouldBe "payments api key"
@@ -72,14 +111,27 @@ class SecretsManagerTemplateTest {
     }
 
     @Test
-    fun `update builds UpdateSecretRequest with secretId and secretString`() = runTest {
+    fun `create without arn in the response throws IllegalStateException`() = runTest {
+        coEvery { client.createSecret(any<CreateSecretRequest>()) } returns
+            CreateSecretResponse { name = "my-secret" }
+
+        shouldThrow<IllegalStateException> { template.secret("my-secret").create("v").send() }
+    }
+
+    @Test
+    fun `update builds UpdateSecretRequest and maps the response`() = runTest {
         val request = slot<UpdateSecretRequest>()
-        val response = UpdateSecretResponse { name = "my-secret" }
-        coEvery { client.updateSecret(capture(request)) } returns response
+        val arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret"
+        coEvery { client.updateSecret(capture(request)) } returns
+            UpdateSecretResponse {
+                this.arn = arn
+                name = "my-secret"
+                versionId = "v-2"
+            }
 
-        val result = template.secret("my-secret").update("n3w-s3cr3t")
+        val result = template.secret("my-secret").update("n3w-s3cr3t").send()
 
-        result shouldBe response
+        result shouldBe UpdateSecretResult(arn = arn, name = "my-secret", versionId = "v-2")
         request.captured.secretId shouldBe "my-secret"
         request.captured.secretString shouldBe "n3w-s3cr3t"
         request.captured.description shouldBe null
@@ -89,15 +141,19 @@ class SecretsManagerTemplateTest {
     @Test
     fun `update spec applies description and kmsKeyId`() = runTest {
         val request = slot<UpdateSecretRequest>()
-        val response = UpdateSecretResponse { name = "my-secret" }
-        coEvery { client.updateSecret(capture(request)) } returns response
+        val arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret"
+        coEvery { client.updateSecret(capture(request)) } returns
+            UpdateSecretResponse {
+                this.arn = arn
+                name = "my-secret"
+            }
 
-        val result = template.secret("my-secret").update("n3w-s3cr3t") {
-            description = "rotated payments api key"
-            kmsKeyId = "alias/payments"
-        }
+        val result = template.secret("my-secret").update("n3w-s3cr3t")
+            .description("rotated payments api key")
+            .kmsKeyId("alias/payments")
+            .send()
 
-        result shouldBe response
+        result.arn shouldBe arn
         request.captured.secretId shouldBe "my-secret"
         request.captured.secretString shouldBe "n3w-s3cr3t"
         request.captured.description shouldBe "rotated payments api key"
@@ -105,26 +161,28 @@ class SecretsManagerTemplateTest {
     }
 
     @Test
-    fun `delete builds DeleteSecretRequest with secretId and default force flag false`() = runTest {
+    fun `delete builds DeleteSecretRequest with default options`() = runTest {
         val request = slot<DeleteSecretRequest>()
-        val response = DeleteSecretResponse { name = "my-secret" }
-        coEvery { client.deleteSecret(capture(request)) } returns response
+        coEvery { client.deleteSecret(capture(request)) } returns DeleteSecretResponse { name = "my-secret" }
 
-        val result = template.secret("my-secret").delete()
+        template.secret("my-secret").delete().send()
 
-        result shouldBe response
         request.captured.secretId shouldBe "my-secret"
         request.captured.forceDeleteWithoutRecovery shouldBe false
+        request.captured.recoveryWindowInDays shouldBe null
     }
 
     @Test
-    fun `delete passes forceDeleteWithoutRecovery true when requested`() = runTest {
+    fun `delete spec applies forceDeleteWithoutRecovery and recoveryWindowInDays`() = runTest {
         val request = slot<DeleteSecretRequest>()
         coEvery { client.deleteSecret(capture(request)) } returns DeleteSecretResponse { }
 
-        template.secret("my-secret").delete(forceDeleteWithoutRecovery = true)
+        template.secret("my-secret").delete().recoveryWindowInDays(7).send()
 
-        request.captured.secretId shouldBe "my-secret"
+        request.captured.recoveryWindowInDays shouldBe 7
+
+        template.secret("my-secret").delete().forceDeleteWithoutRecovery().send()
+
         request.captured.forceDeleteWithoutRecovery shouldBe true
     }
 
@@ -133,7 +191,7 @@ class SecretsManagerTemplateTest {
         val failure = ResourceNotFoundException { message = "secret not found" }
         coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } throws failure
 
-        val thrown = shouldThrow<ResourceNotFoundException> { template.secret("missing").get() }
+        val thrown = shouldThrow<ResourceNotFoundException> { template.secret("missing").get().string() }
         thrown shouldBe failure
     }
 
@@ -142,7 +200,7 @@ class SecretsManagerTemplateTest {
         val failure = SecretsManagerException("access denied")
         coEvery { client.createSecret(any<CreateSecretRequest>()) } throws failure
 
-        val thrown = shouldThrow<SecretsManagerException> { template.secret("my-secret").create("v") }
+        val thrown = shouldThrow<SecretsManagerException> { template.secret("my-secret").create("v").send() }
         thrown shouldBe failure
     }
 }

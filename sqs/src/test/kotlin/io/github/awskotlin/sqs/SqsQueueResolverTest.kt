@@ -71,13 +71,13 @@ class SqsQueueResolverTest {
 
     @Test
     fun `FIFO queue name is rejected before any SDK call`() = runTest {
-        shouldThrow<SqsException> { resolver.resolve("orders.fifo") }
+        shouldThrow<SqsClientException> { resolver.resolve("orders.fifo") }
         confirmVerified(client)
     }
 
     @Test
     fun `FIFO queue URL is rejected before any SDK call`() = runTest {
-        shouldThrow<SqsException> { resolver.resolve("$queueUrl.fifo") }
+        shouldThrow<SqsClientException> { resolver.resolve("$queueUrl.fifo") }
         confirmVerified(client)
     }
 }

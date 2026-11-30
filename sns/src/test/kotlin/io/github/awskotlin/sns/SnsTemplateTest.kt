@@ -177,7 +177,7 @@ class SnsTemplateTest {
     fun `subscribe without a subscriptionArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
-        shouldThrow<SnsException> {
+        shouldThrow<SnsClientException> {
             template.topic(topicArn).subscribe("email", "user@example.com")
         }
     }
@@ -252,7 +252,7 @@ class SnsTemplateTest {
     fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<SnsException> { template.createTopic("my-topic") }
+        shouldThrow<SnsClientException> { template.createTopic("my-topic") }
     }
 
     @Test

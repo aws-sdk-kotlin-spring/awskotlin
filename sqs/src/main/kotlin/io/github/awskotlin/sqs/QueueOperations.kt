@@ -26,8 +26,8 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  *
  * Modeled SDK errors are mapped to typed template errors with the original cause
  * preserved: `QueueDoesNotExist` becomes [QueueNotFoundException];
- * `ReceiptHandleIsInvalid`, `MessageNotInflight` and other [SqsException]s become
- * [SqsException].
+ * `ReceiptHandleIsInvalid`, `MessageNotInflight` and other [SdkSqsException]s become
+ * [SqsClientException].
  */
 class QueueOperations internal constructor(
     private val client: SqsClient,
@@ -37,7 +37,7 @@ class QueueOperations internal constructor(
 ) {
     /**
      * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
-     * invalid values throw [SqsException]), and the remaining options are set by
+     * invalid values throw [SqsClientException]), and the remaining options are set by
      * calling the option methods in the optional trailing [configure] lambda ([SendSpec]
      * receiver). A direct suspend terminal that returns the send result.
      */
@@ -72,7 +72,7 @@ class QueueOperations internal constructor(
 
     /**
      * Deletes the messages in a single batch request. When the SDK reports partial
-     * failures, [SqsException] is thrown naming the failed entries.
+     * failures, [SqsClientException] is thrown naming the failed entries.
      */
     suspend fun acknowledge(messages: List<SqsMessage<*>>) {
         if (messages.isEmpty()) return
@@ -91,7 +91,7 @@ class QueueOperations internal constructor(
         }
         val failed = response.failed.orEmpty()
         if (failed.isNotEmpty()) {
-            throw SqsException(
+            throw SqsClientException(
                 "Failed to delete ${failed.size} message(s) on $queueNameOrUrl: " +
                     failed.joinToString { it.message ?: "unknown error" }
             )
@@ -136,9 +136,9 @@ internal inline fun <R> mapSqsSdkErrors(queueNameOrUrl: String, operation: Strin
 } catch (e: QueueDoesNotExist) {
     throw QueueNotFoundException(queueNameOrUrl, e)
 } catch (e: ReceiptHandleIsInvalid) {
-    throw SqsException("Cannot $operation: receipt handle is invalid or expired", e)
+    throw SqsClientException("Cannot $operation: receipt handle is invalid or expired", e)
 } catch (e: MessageNotInflight) {
-    throw SqsException("Cannot $operation: message is not in flight", e)
+    throw SqsClientException("Cannot $operation: message is not in flight", e)
 } catch (e: SdkSqsException) {
-    throw SqsException("Failed to $operation on $queueNameOrUrl", e)
+    throw SqsClientException("Failed to $operation on $queueNameOrUrl", e)
 }

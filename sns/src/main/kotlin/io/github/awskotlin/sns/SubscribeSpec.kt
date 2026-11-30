@@ -36,7 +36,7 @@ class SubscribeSpec internal constructor(
      * Subscribes the endpoint and, when [rawMessageDelivery] was set, updates the
      * subscription's `RawMessageDelivery` attribute in a second request.
      *
-     * @throws SnsException if the subscribe response carries no subscription ARN.
+     * @throws SnsClientException if the subscribe response carries no subscription ARN.
      */
     internal suspend fun execute(): String {
         val topicArn = topicResolver.resolve(topicNameOrArn)
@@ -48,7 +48,7 @@ class SubscribeSpec internal constructor(
             this@SubscribeSpec.returnSubscriptionArn?.let { this.returnSubscriptionArn = it }
         }
         val subArn = response.subscriptionArn
-            ?: throw SnsException(
+            ?: throw SnsClientException(
                 "SNS subscribe for endpoint $endpoint returned no subscriptionArn"
             )
         val rawDelivery = rawMessageDelivery

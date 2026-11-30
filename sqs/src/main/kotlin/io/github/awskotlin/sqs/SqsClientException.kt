@@ -9,4 +9,4 @@ package io.github.awskotlin.sqs
  * are mapped to these types with the original cause preserved, except where the
  * SDK exception propagates unchanged.
  */
-open class SqsException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class SqsClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)

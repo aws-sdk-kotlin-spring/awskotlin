@@ -25,7 +25,7 @@ class UpdateSecretSpec internal constructor(
     /**
      * Updates the secret with the configured options.
      *
-     * @throws SecretsException if the update response carries no ARN or name.
+     * @throws SecretsManagerClientException if the update response carries no ARN or name.
      */
     internal suspend fun execute(): UpdateSecretResult {
         val response = client.updateSecret {
@@ -36,8 +36,8 @@ class UpdateSecretSpec internal constructor(
             this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
         }
         return UpdateSecretResult(
-            arn = response.arn ?: throw SecretsException("UpdateSecret returned no ARN for $secretId"),
-            name = response.name ?: throw SecretsException("UpdateSecret returned no name for $secretId"),
+            arn = response.arn ?: throw SecretsManagerClientException("UpdateSecret returned no ARN for $secretId"),
+            name = response.name ?: throw SecretsManagerClientException("UpdateSecret returned no name for $secretId"),
             versionId = response.versionId,
         )
     }

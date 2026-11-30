@@ -38,7 +38,7 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
         return CreateQueueResult(
             queueUrl =
             response.queueUrl
-                ?: throw SqsException("CreateQueue returned no queue URL for $queueName")
+                ?: throw SqsClientException("CreateQueue returned no queue URL for $queueName")
         )
     }
 }

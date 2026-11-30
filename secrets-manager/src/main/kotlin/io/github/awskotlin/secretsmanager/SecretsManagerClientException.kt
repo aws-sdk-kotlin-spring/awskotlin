@@ -7,4 +7,4 @@ package io.github.awskotlin.secretsmanager
  * anomalies (a guaranteed field absent in the response). SDK exceptions otherwise
  * propagate unchanged.
  */
-open class SecretsException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class SecretsManagerClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)

@@ -7,4 +7,4 @@ package io.github.awskotlin.sns
  * failures, and this base itself for SDK anomalies (a guaranteed field absent in
  * the response). SDK exceptions otherwise propagate unchanged.
  */
-open class SnsException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class SnsClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)

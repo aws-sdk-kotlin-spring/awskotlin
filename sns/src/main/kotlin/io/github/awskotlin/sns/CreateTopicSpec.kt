@@ -20,13 +20,13 @@ class CreateTopicSpec internal constructor(private val client: SnsClient, privat
     /**
      * Creates the topic with the configured options.
      *
-     * @throws SnsException if the create response carries no topic ARN.
+     * @throws SnsClientException if the create response carries no topic ARN.
      */
     internal suspend fun execute(): String {
         val response = client.createTopic {
             name = this@CreateTopicSpec.name
             this@CreateTopicSpec.attributes?.let { this.attributes = it }
         }
-        return response.topicArn ?: throw SnsException("CreateTopic returned no topicArn for $name")
+        return response.topicArn ?: throw SnsClientException("CreateTopic returned no topicArn for $name")
     }
 }

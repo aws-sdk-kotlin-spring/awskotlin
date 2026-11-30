@@ -5,7 +5,7 @@ import io.github.awskotlin.sqs.QueueNotFoundException
 import io.github.awskotlin.sqs.QueueOperations
 import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsAcknowledgementMode
-import io.github.awskotlin.sqs.SqsException
+import io.github.awskotlin.sqs.SqsClientException
 import io.github.awskotlin.sqs.SqsMessage
 import io.github.awskotlin.sqs.SqsQueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
@@ -207,7 +207,7 @@ class SqsListenerContainerTest {
             scope = this
         )
 
-        shouldThrow<SqsException> { container.start() }
+        shouldThrow<SqsClientException> { container.start() }
 
         container.isRunning shouldBe false
         confirmVerified(client)
@@ -340,7 +340,7 @@ class SqsListenerContainerTest {
         var calls = 0
         coEvery { receiveSpec.singleOrNull() } coAnswers {
             calls++
-            if (calls <= 2) throw SqsException("down") else awaitCancellation()
+            if (calls <= 2) throw SqsClientException("down") else awaitCancellation()
         }
         val container = SqsListenerContainer(endpoint(ListenerBean::plain), template, resolver, scope = this)
 

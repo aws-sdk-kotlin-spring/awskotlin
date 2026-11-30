@@ -70,7 +70,7 @@ class TopicOperationsSubscribeSpecTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
         val thrown =
-            shouldThrow<SnsException> {
+            shouldThrow<SnsClientException> {
                 template.topic(topicArn).subscribe("sqs", queueArn, false)
             }
 

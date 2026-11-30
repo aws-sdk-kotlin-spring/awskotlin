@@ -95,9 +95,9 @@ class SnsSqsFanOutTest {
     @Test
     fun `createTopic failure propagates`() = runTest {
         coEvery { sns.createTopic("notifications", any()) } throws
-            SnsException("CreateTopic returned no topicArn for notifications")
+            SnsClientException("CreateTopic returned no topicArn for notifications")
 
-        shouldThrow<SnsException> {
+        shouldThrow<SnsClientException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }
@@ -107,7 +107,7 @@ class SnsSqsFanOutTest {
         coEvery { sns.createTopic("notifications", any()) } returns topicArn
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns CreateQueueResponse { }
 
-        shouldThrow<SnsException> {
+        shouldThrow<SnsClientException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }
@@ -120,7 +120,7 @@ class SnsSqsFanOutTest {
         coEvery { sqsClient.getQueueAttributes(capture(getQueueAttributesRequest)) } returns
             GetQueueAttributesResponse { }
 
-        shouldThrow<SnsException> {
+        shouldThrow<SnsClientException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))
         }
     }

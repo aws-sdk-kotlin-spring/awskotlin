@@ -42,7 +42,7 @@ class SendSpec internal constructor(
     internal suspend fun execute(): SendResult {
         val delaySeconds = delay?.inWholeSeconds
         if (delaySeconds != null && delaySeconds !in 0..MAX_DELAY_SECONDS) {
-            throw SqsException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")
+            throw SqsClientException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")
         }
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
         val body = converter.toBody(payload)

@@ -24,7 +24,7 @@ subprojects {
         }
 
         // Central requires a javadoc artifact; KDoc is not javadoc, so ship an empty jar.
-        val javadocJar by tasks.registering(Jar::class) {
+        val javadocJar = tasks.register<Jar>("javadocJar") {
             archiveClassifier.set("javadoc")
         }
 

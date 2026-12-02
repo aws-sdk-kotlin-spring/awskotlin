@@ -19,18 +19,15 @@ dependencyManagement {
 }
 
 dependencies {
-    api(libs.awsSqs)
-    implementation(libs.kotlinStdlib)
-    implementation(libs.kotlinCoroutinesCore)
-    implementation(libs.springContext)
-    implementation(libs.springAop)
+    api(platform(libs.awsSdkKotlinBom))
+    api(libs.awsSdkKotlinSqs)
+    implementation(libs.bundles.kotlin)
+    implementation(libs.bundles.spring)
     implementation(libs.kotlinReflect)
     implementation(libs.kotlinxSerializationJson)
-    testImplementation(libs.springBootStarterTest)
-    testImplementation(libs.bundles.kotest)
-    testImplementation(libs.bundles.mockk)
+    testImplementation(libs.bundles.springtest)
     testImplementation(libs.bundles.kotlintest)
-    testImplementation(libs.kotlinCoroutinesTest)
+    testImplementation(libs.bundles.mockk)
     testRuntimeOnly(libs.junitPlatformLauncher)
 }
 

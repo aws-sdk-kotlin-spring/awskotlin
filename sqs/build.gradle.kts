@@ -20,7 +20,7 @@ dependencyManagement {
 
 dependencies {
     api(platform(libs.awsSdkKotlinBom))
-    api(libs.awsSqs)
+    api(libs.awsSdkKotlinSqs)
     implementation(libs.kotlinStdlib)
     implementation(libs.kotlinCoroutinesCore)
     implementation(libs.springContext)

@@ -41,7 +41,7 @@ awsSdkKotlinHttp = { module = "aws.sdk.kotlin:aws-http" }
 awsSdkKotlinConfig = { module = "aws.sdk.kotlin:aws-config" }
 awsSdkKotlinS3 = { module = "aws.sdk.kotlin:s3" }
 awsSdkKotlinSecretManager = { module = "aws.sdk.kotlin:secretsmanager" }
-awsSqs = { module = "aws.sdk.kotlin:sqs" }
+awsSdkKotlinSqs = { module = "aws.sdk.kotlin:sqs" }
 awsSdkKotlinSns = { module = "aws.sdk.kotlin:sns" }
 
 # Spring Boot auto-configuration support

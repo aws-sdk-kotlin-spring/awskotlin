@@ -20,11 +20,11 @@ dependencyManagement {
 dependencies {
     api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinSns)
-    api(libs.awsSqs)
+    api(libs.awsSdkKotlinSqs)
     implementation(libs.kotlinStdlib)
     implementation(libs.kotlinCoroutinesCore)
     implementation(libs.kotlinxSerializationJson)
-    testImplementation(libs.awsSqs)
+    testImplementation(libs.awsSdkKotlinSqs)
     testImplementation(libs.testcontainersJunitJupiter)
     testImplementation(libs.testcontainersLocalstack)
     testImplementation(libs.bundles.kotest)

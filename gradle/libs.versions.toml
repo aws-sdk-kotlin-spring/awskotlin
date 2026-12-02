@@ -22,12 +22,10 @@ kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", v
 kotlinReflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 kotlinStdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib" }
 kotlinCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinCoroutines" }
-kotlinCoroutinesReactor = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-reactor", version.ref = "kotlinCoroutines" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
-# Spring / Reactor (versions from spring-boot-dependencies BOM)
+# Spring (versions from spring-boot-dependencies BOM)
 springBootStarter = { module = "org.springframework.boot:spring-boot-starter" }
-reactorCore = { module = "io.projectreactor:reactor-core" }
 
 # Jackson 3 (versions from spring-boot-dependencies BOM; unused until wired)
 jacksonDatabind = { module = "tools.jackson.core:jackson-databind" }
@@ -49,7 +47,6 @@ awsSdkKotlinSns = { module = "aws.sdk.kotlin:sns" }
 
 # Test
 springBootStarterTest = { module = "org.springframework.boot:spring-boot-starter-test" }
-reactorTest = { module = "io.projectreactor:reactor-test" }
 springBootTestcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainersJunitJupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainersLocalstack = { module = "org.testcontainers:testcontainers-localstack" }
@@ -64,9 +61,9 @@ awaitilityKotlin = { module = "org.awaitility:awaitility-kotlin", version.ref = 
 junitPlatformLauncher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
 
 [bundles]
-kotlin = ["kotlinStdlib", "kotlinCoroutinesCore", "kotlinCoroutinesReactor"]
-spring = ["springBootStarter", "reactorCore"]
-springtest = ["springBootStarterTest", "reactorTest"]
+kotlin = ["kotlinStdlib", "kotlinCoroutinesCore"]
+spring = ["springBootStarter"]
+springtest = ["springBootStarterTest"]
 jackson = ["jacksonDatabind", "jacksonModuleKotlin"]
 okhttp = ["okhttp", "okhttpCoroutines", "okhttpLoggingInterceptor"]
 kotlintest = ["kotlinTestJunit5", "kotlinCoroutinesTest", "kotestAssertionsCore", "kotestAssertionsCoreJvm"]

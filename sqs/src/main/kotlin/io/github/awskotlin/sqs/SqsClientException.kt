@@ -1,12 +1,31 @@
 package io.github.awskotlin.sqs
 
 /**
- * Base error for SQS template operations.
+ * Error raised by SQS template operations.
  *
- * Template-raised errors extend this type: [QueueNotFoundException] for resolution
- * failures, [MessageConversionException] for payload conversion failures, and this
- * base itself for validation failures and SDK anomalies. The SDK's modeled errors
- * are mapped to these types with the original cause preserved, except where the
- * SDK exception propagates unchanged.
+ * [code] identifies the failure for programmatic handling; [message] and [cause] are for
+ * diagnostics. Modeled SDK errors are mapped here with the original cause preserved.
  */
-open class SqsClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+class SqsClientException(
+    val code: Code,
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause) {
+    /** Stable failure codes for [SqsClientException]. */
+    enum class Code {
+        /** Invalid arguments before an SDK call. */
+        VALIDATION,
+
+        /** Queue name or URL could not be resolved. */
+        NOT_FOUND,
+
+        /** Message payload could not be serialized or deserialized. */
+        CONVERSION,
+
+        /** SDK response omitted a required field. */
+        RESPONSE,
+
+        /** Wrapped SDK or acknowledgement/operation failure. */
+        OPERATION,
+    }
+}

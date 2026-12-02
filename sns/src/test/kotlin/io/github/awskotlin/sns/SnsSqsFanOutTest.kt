@@ -95,7 +95,7 @@ class SnsSqsFanOutTest {
     @Test
     fun `createTopic failure propagates`() = runTest {
         coEvery { sns.createTopic("notifications", any()) } throws
-            SnsClientException("CreateTopic returned no topicArn for notifications")
+            SnsClientException(SnsClientException.Code.RESPONSE, "CreateTopic returned no topicArn for notifications")
 
         shouldThrow<SnsClientException> {
             initializeSnsSqsFanOut(sns, sqsClient, SnsSqsFanOut("notifications", "notifications"))

@@ -2,8 +2,10 @@ package io.github.awskotlin.sqs
 
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageAttributeValue
+import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.sendMessage
 import kotlin.time.Duration
+import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
  * Configuration receiver for [QueueOperations.send]. The commonly-used delay is a direct
@@ -42,11 +44,14 @@ class SendSpec internal constructor(
     internal suspend fun execute(): SendResult {
         val delaySeconds = delay?.inWholeSeconds
         if (delaySeconds != null && delaySeconds !in 0..MAX_DELAY_SECONDS) {
-            throw SqsClientException("delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay")
+            throw SqsClientException(
+                SqsClientException.Code.VALIDATION,
+                "delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay",
+            )
         }
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
         val body = converter.toBody(payload)
-        val response = mapSqsSdkErrors(queueNameOrUrl, "send message") {
+        val response = try {
             client.sendMessage {
                 this.queueUrl = queueUrl
                 messageBody = body
@@ -55,6 +60,14 @@ class SendSpec internal constructor(
                 messageGroupId = this@SendSpec.messageGroupId
                 messageDeduplicationId = this@SendSpec.messageDeduplicationId
             }
+        } catch (e: QueueDoesNotExist) {
+            throw SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: $queueNameOrUrl", e)
+        } catch (e: SdkSqsException) {
+            throw SqsClientException(
+                SqsClientException.Code.OPERATION,
+                "Failed to send message on $queueNameOrUrl",
+                e,
+            )
         }
         return SendResult(
             messageId = response.messageId,

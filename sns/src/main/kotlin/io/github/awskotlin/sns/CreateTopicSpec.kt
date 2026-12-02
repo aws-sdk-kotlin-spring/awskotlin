@@ -27,6 +27,9 @@ class CreateTopicSpec internal constructor(private val client: SnsClient, privat
             name = this@CreateTopicSpec.name
             this@CreateTopicSpec.attributes?.let { this.attributes = it }
         }
-        return response.topicArn ?: throw SnsClientException("CreateTopic returned no topicArn for $name")
+        return response.topicArn ?: throw SnsClientException(
+            SnsClientException.Code.RESPONSE,
+            "CreateTopic returned no topicArn for $name",
+        )
     }
 }

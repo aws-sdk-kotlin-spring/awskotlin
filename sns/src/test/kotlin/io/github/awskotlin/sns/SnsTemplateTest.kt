@@ -96,11 +96,12 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `publish with unresolvable topic name throws TopicNotFoundException without a publish call`() = runTest {
+    fun `publish with unresolvable topic name throws SnsClientException NOT_FOUND without a publish call`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
 
-        val thrown = shouldThrow<TopicNotFoundException> { template.topic("missing").publish("hello") }
+        val thrown = shouldThrow<SnsClientException> { template.topic("missing").publish("hello") }
 
+        thrown.code shouldBe SnsClientException.Code.NOT_FOUND
         thrown.message shouldBe "Topic not found: missing"
         coVerify(exactly = 0) { client.publish(any<PublishRequest>()) }
     }

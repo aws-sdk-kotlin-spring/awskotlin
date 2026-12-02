@@ -134,7 +134,8 @@ class SnsNotificationParserTest {
     fun `missing Type throws typed error`() {
         val body = """{"MessageId":"m","TopicArn":"$topicArn","Message":"x"}"""
 
-        val thrown = shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse(body) }
+        val thrown = shouldThrow<SnsClientException> { SnsNotificationParser.parse(body) }
+        thrown.code shouldBe SnsClientException.Code.PARSE
         thrown.message.shouldNotBeNull() shouldContain "Type"
     }
 
@@ -142,7 +143,8 @@ class SnsNotificationParserTest {
     fun `unknown Type throws typed error`() {
         val body = """{"Type":"Bogus","MessageId":"m","TopicArn":"$topicArn","Message":"x"}"""
 
-        val thrown = shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse(body) }
+        val thrown = shouldThrow<SnsClientException> { SnsNotificationParser.parse(body) }
+        thrown.code shouldBe SnsClientException.Code.PARSE
         thrown.message.shouldNotBeNull() shouldContain "Bogus"
     }
 
@@ -156,7 +158,8 @@ class SnsNotificationParserTest {
             )
 
         fields.forEach { (field, body) ->
-            val thrown = shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse(body) }
+            val thrown = shouldThrow<SnsClientException> { SnsNotificationParser.parse(body) }
+            thrown.code shouldBe SnsClientException.Code.PARSE
             thrown.message.shouldNotBeNull() shouldContain field
         }
     }
@@ -165,20 +168,25 @@ class SnsNotificationParserTest {
     fun `non-string required field throws typed error`() {
         val body = """{"Type":"Notification","MessageId":42,"TopicArn":"$topicArn","Message":"x"}"""
 
-        val thrown = shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse(body) }
+        val thrown = shouldThrow<SnsClientException> { SnsNotificationParser.parse(body) }
+        thrown.code shouldBe SnsClientException.Code.PARSE
         thrown.message.shouldNotBeNull() shouldContain "MessageId"
     }
 
     @Test
     fun `invalid JSON throws typed error with serialization cause`() {
-        val thrown = shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse("{not json") }
+        val thrown = shouldThrow<SnsClientException> { SnsNotificationParser.parse("{not json") }
+        thrown.code shouldBe SnsClientException.Code.PARSE
         thrown.cause.shouldNotBeNull().shouldBeInstanceOf<SerializationException>()
     }
 
     @Test
     fun `non-object JSON throws typed error`() {
-        shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse("[1,2,3]") }
-        shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse("\"just a string\"") }
-        shouldThrow<SnsNotificationParseException> { SnsNotificationParser.parse("null") }
+        shouldThrow<SnsClientException> { SnsNotificationParser.parse("[1,2,3]") }
+            .code shouldBe SnsClientException.Code.PARSE
+        shouldThrow<SnsClientException> { SnsNotificationParser.parse("\"just a string\"") }
+            .code shouldBe SnsClientException.Code.PARSE
+        shouldThrow<SnsClientException> { SnsNotificationParser.parse("null") }
+            .code shouldBe SnsClientException.Code.PARSE
     }
 }

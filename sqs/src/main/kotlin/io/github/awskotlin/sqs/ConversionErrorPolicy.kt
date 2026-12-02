@@ -2,7 +2,7 @@ package io.github.awskotlin.sqs
 
 /** Controls how [ReceiveSpec] handles a message body that fails to convert to the target type. */
 enum class ConversionErrorPolicy {
-    /** Throws [MessageConversionException]; no message is deleted. */
+    /** Throws [SqsClientException] with [SqsClientException.Code.CONVERSION]; no message is deleted. */
     FAIL,
 
     /**

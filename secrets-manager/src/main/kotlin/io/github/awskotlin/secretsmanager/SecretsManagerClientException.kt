@@ -1,10 +1,22 @@
 package io.github.awskotlin.secretsmanager
 
 /**
- * Base error for Secrets Manager template operations.
+ * Error raised by Secrets Manager template operations.
  *
- * Template-raised errors extend this type; the base itself is thrown for SDK
- * anomalies (a guaranteed field absent in the response). SDK exceptions otherwise
- * propagate unchanged.
+ * [code] identifies the failure for programmatic handling; [message] and [cause] are for
+ * diagnostics.
  */
-open class SecretsManagerClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+class SecretsManagerClientException(
+    val code: Code,
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause) {
+    /** Stable failure codes for [SecretsManagerClientException]. */
+    enum class Code {
+        /** SDK response omitted a required field. */
+        RESPONSE,
+
+        /** Wrapped SDK or related operation failure. */
+        OPERATION,
+    }
+}

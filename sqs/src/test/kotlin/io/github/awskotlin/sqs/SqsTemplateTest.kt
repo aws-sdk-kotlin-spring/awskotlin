@@ -171,7 +171,8 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.sendMessage(any<SendMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<QueueNotFoundException> { template.queue(queueName).send("hello") }
+        val thrown = shouldThrow<SqsClientException> { template.queue(queueName).send("hello") }
+        thrown.code shouldBe SqsClientException.Code.NOT_FOUND
         thrown.cause shouldBe failure
     }
 
@@ -256,9 +257,10 @@ class SqsTemplateTest {
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(sdkMessage("{not json")) }
 
-        shouldThrow<MessageConversionException> {
+        val thrown = shouldThrow<SqsClientException> {
             template.queue(queueName).receive(Order::class.java).singleOrNull()
         }
+        thrown.code shouldBe SqsClientException.Code.CONVERSION
         coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
     }
 
@@ -342,7 +344,7 @@ class SqsTemplateTest {
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } returns
             ReceiveMessageResponse { messages = listOf(valid, invalid) }
 
-        shouldThrow<MessageConversionException> {
+        shouldThrow<SqsClientException> {
             template.queue(queueName).receive(Order::class.java).list()
         }
         coVerify(exactly = 0) { client.deleteMessage(any<DeleteMessageRequest>()) }
@@ -423,9 +425,10 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.receiveMessage(any<ReceiveMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<QueueNotFoundException> {
+        val thrown = shouldThrow<SqsClientException> {
             template.queue(queueName).receive(String::class.java).singleOrNull()
         }
+        thrown.code shouldBe SqsClientException.Code.NOT_FOUND
         thrown.cause shouldBe failure
     }
 
@@ -561,9 +564,10 @@ class SqsTemplateTest {
         val failure = QueueDoesNotExist { message = "queue vanished" }
         coEvery { client.deleteMessage(any<DeleteMessageRequest>()) } throws failure
 
-        val thrown = shouldThrow<QueueNotFoundException> {
+        val thrown = shouldThrow<SqsClientException> {
             template.queue(queueName).acknowledge(receivedMessage())
         }
+        thrown.code shouldBe SqsClientException.Code.NOT_FOUND
         thrown.cause shouldBe failure
     }
 

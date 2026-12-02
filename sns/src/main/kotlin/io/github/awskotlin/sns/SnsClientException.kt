@@ -1,10 +1,28 @@
 package io.github.awskotlin.sns
 
 /**
- * Base error for SNS template operations.
+ * Error raised by SNS template operations.
  *
- * Template-raised errors extend this type: [TopicNotFoundException] for resolution
- * failures, and this base itself for SDK anomalies (a guaranteed field absent in
- * the response). SDK exceptions otherwise propagate unchanged.
+ * [code] identifies the failure for programmatic handling; [message] and [cause] are for
+ * diagnostics.
  */
-open class SnsClientException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+class SnsClientException(
+    val code: Code,
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause) {
+    /** Stable failure codes for [SnsClientException]. */
+    enum class Code {
+        /** Topic name or ARN could not be resolved. */
+        NOT_FOUND,
+
+        /** SNS notification envelope could not be parsed. */
+        PARSE,
+
+        /** SDK response omitted a required field. */
+        RESPONSE,
+
+        /** Wrapped SDK or related operation failure. */
+        OPERATION,
+    }
+}

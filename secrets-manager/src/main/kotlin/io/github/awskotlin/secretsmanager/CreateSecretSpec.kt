@@ -43,8 +43,14 @@ class CreateSecretSpec internal constructor(
             this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
         }
         return CreateSecretResult(
-            arn = response.arn ?: throw SecretsManagerClientException("CreateSecret returned no ARN for $secretId"),
-            name = response.name ?: throw SecretsManagerClientException("CreateSecret returned no name for $secretId"),
+            arn = response.arn ?: throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.RESPONSE,
+                "CreateSecret returned no ARN for $secretId",
+            ),
+            name = response.name ?: throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.RESPONSE,
+                "CreateSecret returned no name for $secretId",
+            ),
             versionId = response.versionId,
         )
     }

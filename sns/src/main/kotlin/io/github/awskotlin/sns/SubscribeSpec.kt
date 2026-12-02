@@ -49,7 +49,8 @@ class SubscribeSpec internal constructor(
         }
         val subArn = response.subscriptionArn
             ?: throw SnsClientException(
-                "SNS subscribe for endpoint $endpoint returned no subscriptionArn"
+                SnsClientException.Code.RESPONSE,
+                "SNS subscribe for endpoint $endpoint returned no subscriptionArn",
             )
         val rawDelivery = rawMessageDelivery
         if (rawDelivery != null) {

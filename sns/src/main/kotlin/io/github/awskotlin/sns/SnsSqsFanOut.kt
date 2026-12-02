@@ -35,12 +35,18 @@ class SnsSqsFanOutResult(
 suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut,): SnsSqsFanOutResult {
     val topicArn = sns.createTopic(fanOut.topic)
     val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
-        ?: throw SnsClientException("CreateQueue returned no queueUrl for ${fanOut.queue}")
+        ?: throw SnsClientException(
+            SnsClientException.Code.RESPONSE,
+            "CreateQueue returned no queueUrl for ${fanOut.queue}",
+        )
     val queueArn = sqsClient.getQueueAttributes {
         this.queueUrl = queueUrl
         attributeNames = listOf(QueueAttributeName.QueueArn)
     }.attributes?.get(QueueAttributeName.QueueArn)
-        ?: throw SnsClientException("GetQueueAttributes returned no QueueArn for $queueUrl")
+        ?: throw SnsClientException(
+            SnsClientException.Code.RESPONSE,
+            "GetQueueAttributes returned no QueueArn for $queueUrl",
+        )
     sqsClient.setQueueAttributes {
         this.queueUrl = queueUrl
         attributes = mapOf(QueueAttributeName.Policy to fanOutSendPolicy(topicArn, queueArn))

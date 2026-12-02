@@ -3,6 +3,8 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
+import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
+import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
  * Configuration receiver for [SqsTemplate.createQueue]. Options are set by calling the
@@ -28,17 +30,28 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
 
     /** Creates the queue with the configured options. */
     internal suspend fun execute(): CreateQueueResult {
-        val response = mapSqsSdkErrors(queueName, "create queue") {
+        val response = try {
             client.createQueue {
                 queueName = this@CreateQueueSpec.queueName
                 this@CreateQueueSpec.attributes?.let { this.attributes = it }
                 this@CreateQueueSpec.tags?.let { this.tags = it }
             }
+        } catch (e: QueueDoesNotExist) {
+            throw SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: $queueName", e)
+        } catch (e: SdkSqsException) {
+            throw SqsClientException(
+                SqsClientException.Code.OPERATION,
+                "Failed to create queue on $queueName",
+                e,
+            )
         }
         return CreateQueueResult(
             queueUrl =
             response.queueUrl
-                ?: throw SqsClientException("CreateQueue returned no queue URL for $queueName")
+                ?: throw SqsClientException(
+                    SqsClientException.Code.RESPONSE,
+                    "CreateQueue returned no queue URL for $queueName",
+                )
         )
     }
 }

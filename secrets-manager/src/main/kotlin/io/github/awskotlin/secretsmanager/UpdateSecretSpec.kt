@@ -36,8 +36,14 @@ class UpdateSecretSpec internal constructor(
             this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
         }
         return UpdateSecretResult(
-            arn = response.arn ?: throw SecretsManagerClientException("UpdateSecret returned no ARN for $secretId"),
-            name = response.name ?: throw SecretsManagerClientException("UpdateSecret returned no name for $secretId"),
+            arn = response.arn ?: throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.RESPONSE,
+                "UpdateSecret returned no ARN for $secretId",
+            ),
+            name = response.name ?: throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.RESPONSE,
+                "UpdateSecret returned no name for $secretId",
+            ),
             versionId = response.versionId,
         )
     }

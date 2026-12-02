@@ -85,16 +85,16 @@ class S3TemplateLocalStackTest {
 
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
-        bucket.objectAt(key).put(bytes, "text/plain")
+        bucket.key(key).put(bytes, "text/plain")
 
-        bucket.objectAt(key).get().bytes() shouldBe bytes
+        bucket.key(key).bytes() shouldBe bytes
 
-        val listed = bucket.listObjects("docs/").page()
+        val listed = bucket.list("docs/").page()
         listed.contents.map { it.key } shouldContainExactly listOf(key)
 
-        bucket.objectAt(key).delete()
+        bucket.key(key).delete()
 
-        val afterDelete = bucket.listObjects("docs/").page()
+        val afterDelete = bucket.list("docs/").page()
         afterDelete.contents shouldBe emptyList()
     }
 
@@ -107,10 +107,10 @@ class S3TemplateLocalStackTest {
     fun `get returns the exact bytes stored`() = runBlocking<Unit> {
         val key = "binary/data.bin"
         val bytes = ByteArray(256) { it.toByte() }
-        val objectOps = template.bucket(bucketName).objectAt(key)
+        val objectOps = template.bucket(bucketName).key(key)
         objectOps.put(bytes)
 
-        objectOps.get().bytes() shouldBe bytes
+        objectOps.bytes() shouldBe bytes
 
         objectOps.delete()
     }
@@ -119,18 +119,18 @@ class S3TemplateLocalStackTest {
     fun `copyTo copies an object and deleteObjects removes keys in a batch`() = runBlocking<Unit> {
         val bucket = template.bucket(bucketName)
 
-        bucket.objectAt("src/a.txt").put("aaa")
-        bucket.objectAt("src/b.txt").put("bbb")
+        bucket.key("src/a.txt").put("aaa")
+        bucket.key("src/b.txt").put("bbb")
 
-        bucket.objectAt("src/a.txt").copyTo("dst/a.txt")
+        bucket.key("src/a.txt").copyTo("dst/a.txt")
 
-        bucket.objectAt("dst/a.txt").exists() shouldBe true
-        bucket.objectAt("dst/a.txt").get().string() shouldBe "aaa"
+        bucket.key("dst/a.txt").exists() shouldBe true
+        bucket.key("dst/a.txt").string() shouldBe "aaa"
 
         val result = bucket.deleteObjects(listOf("src/a.txt", "src/b.txt", "dst/a.txt"))
         result.errors shouldHaveSize 0
         result.deleted.map { it.key } shouldContainExactly listOf("src/a.txt", "src/b.txt", "dst/a.txt")
 
-        bucket.listObjects().flow().map { it.key }.toList() shouldBe emptyList()
+        bucket.list().flow().map { it.key }.toList() shouldBe emptyList()
     }
 }

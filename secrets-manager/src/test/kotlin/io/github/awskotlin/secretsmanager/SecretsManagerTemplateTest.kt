@@ -29,7 +29,7 @@ class SecretsManagerTemplateTest {
         val request = slot<GetSecretValueRequest>()
         coEvery { client.getSecretValue(capture(request)) } returns GetSecretValueResponse { secretString = "s3cr3t" }
 
-        val result = template.secret("my-secret").get().string()
+        val result = template.secret("my-secret").string()
 
         result shouldBe "s3cr3t"
         request.captured.secretId shouldBe "my-secret"
@@ -42,7 +42,7 @@ class SecretsManagerTemplateTest {
         coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } returns
             GetSecretValueResponse { secretBinary = byteArrayOf(1, 2, 3) }
 
-        template.secret("my-secret").get().string().shouldBeNull()
+        template.secret("my-secret").string().shouldBeNull()
     }
 
     @Test
@@ -51,7 +51,7 @@ class SecretsManagerTemplateTest {
         coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } returns
             GetSecretValueResponse { secretBinary = bytes }
 
-        template.secret("my-secret").get().bytes() shouldBe bytes
+        template.secret("my-secret").bytes() shouldBe bytes
     }
 
     @Test
@@ -59,7 +59,7 @@ class SecretsManagerTemplateTest {
         val request = slot<GetSecretValueRequest>()
         coEvery { client.getSecretValue(capture(request)) } returns GetSecretValueResponse { secretString = "v" }
 
-        template.secret("my-secret").get().versionId("v-1").versionStage("AWSCURRENT").string()
+        template.secret("my-secret").string(versionId = "v-1", versionStage = "AWSCURRENT")
 
         request.captured.versionId shouldBe "v-1"
         request.captured.versionStage shouldBe "AWSCURRENT"
@@ -189,7 +189,7 @@ class SecretsManagerTemplateTest {
         val failure = ResourceNotFoundException { message = "secret not found" }
         coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } throws failure
 
-        val thrown = shouldThrow<ResourceNotFoundException> { template.secret("missing").get().string() }
+        val thrown = shouldThrow<ResourceNotFoundException> { template.secret("missing").string() }
         thrown shouldBe failure
     }
 

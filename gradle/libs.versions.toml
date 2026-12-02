@@ -49,6 +49,7 @@ testcontainersJunitJupiter = { module = "org.testcontainers:testcontainers-junit
 testcontainersLocalstack = { module = "org.testcontainers:testcontainers-localstack" }
 kotlinTestJunit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5" }
 kotlinCoroutinesTest = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinCoroutines" }
+kotestAssertionsCore = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotestAssertionsCoreJvm = { module = "io.kotest:kotest-assertions-core-jvm", version.ref = "kotest" }
 mockk = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
 springmockk = { module = "com.ninja-squad:springmockk", version.ref = "springmockk" }
@@ -61,7 +62,7 @@ kotlin = ["kotlinStdlib", "kotlinCoroutinesCore", "kotlinCoroutinesReactor"]
 spring = ["springBootStarter", "reactorCore"]
 springtest = ["springBootStarterTest", "reactorTest"]
 jackson = ["jacksonDatabind", "jacksonModuleKotlin"]
-kotlintest = ["kotlinTestJunit5", "kotlinCoroutinesTest", "kotestAssertionsCoreJvm"]
+kotlintest = ["kotlinTestJunit5", "kotlinCoroutinesTest", "kotestAssertionsCore", "kotestAssertionsCoreJvm"]
 testcontainers = ["testcontainersJunitJupiter", "testcontainersLocalstack", "springBootTestcontainers"]
 mockk = ["mockk", "springmockk"]
 awaitility = ["awaitility", "awaitilityKotlin"]

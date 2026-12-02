@@ -18,16 +18,15 @@ dependencyManagement {
 }
 
 dependencies {
+    api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinHttp)
     // aws-http does not transitively expose aws-config, which contains the credentials providers.
     api(libs.awsSdkKotlinConfig)
-    implementation(libs.springBootAutoconfigure)
-    implementation(libs.kotlinStdlib)
-    implementation(libs.kotlinCoroutinesCore)
-    testImplementation(libs.springBootStarterTest)
-    testImplementation(libs.bundles.kotest)
-    testImplementation(libs.bundles.mockk)
+    implementation(libs.bundles.spring)
+    implementation(libs.bundles.kotlin)
+    testImplementation(libs.bundles.springtest)
     testImplementation(libs.bundles.kotlintest)
+    testImplementation(libs.bundles.mockk)
     testRuntimeOnly(libs.junitPlatformLauncher)
 }
 

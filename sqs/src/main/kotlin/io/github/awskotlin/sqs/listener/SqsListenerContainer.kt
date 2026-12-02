@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
@@ -94,7 +95,7 @@ class SqsListenerContainer(
             // Give in-flight processing a chance to finish before cancelling it.
             runBlocking {
                 withTimeoutOrNull(config.shutdownTimeout) {
-                    processing.children.toList().forEach { it.join() }
+                    processing.children.toList().joinAll()
                 }
             }
         }

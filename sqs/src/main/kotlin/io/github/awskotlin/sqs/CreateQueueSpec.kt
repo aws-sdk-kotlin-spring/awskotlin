@@ -7,7 +7,7 @@ import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
- * Configuration receiver for [SqsTemplate.createQueue]. Options are set by calling the
+ * Configuration receiver for [QueueOperations.create]. Options are set by calling the
  * option methods inside the create configuration lambda; the internal terminal
  * [execute] creates the queue and returns its URL in [CreateQueueResult.queueUrl].
  *

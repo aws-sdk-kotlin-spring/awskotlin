@@ -20,12 +20,11 @@ dependencyManagement {
 dependencies {
     api(project(":secrets-manager"))
     api(project(":core"))
-    implementation(libs.springBootAutoconfigure)
-    implementation(libs.kotlinStdlib)
-    testImplementation(libs.springBootStarterTest)
-    testImplementation(libs.bundles.kotest)
-    testImplementation(libs.bundles.mockk)
+    implementation(libs.bundles.spring)
+    implementation(libs.bundles.kotlin)
+    testImplementation(libs.bundles.springtest)
     testImplementation(libs.bundles.kotlintest)
+    testImplementation(libs.bundles.mockk)
     testRuntimeOnly(libs.junitPlatformLauncher)
 }
 

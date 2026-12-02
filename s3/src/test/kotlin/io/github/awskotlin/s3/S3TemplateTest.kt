@@ -122,7 +122,7 @@ class S3TemplateTest {
         val request = slot<HeadObjectRequest>()
         coEvery { client.headObject(capture(request)) } returns HeadObjectResponse { }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").exists() shouldBe true
+        template.bucket("test-bucket").key("greeting.txt").exists() shouldBe true
         request.captured.bucket shouldBe "test-bucket"
         request.captured.key shouldBe "greeting.txt"
     }
@@ -131,11 +131,11 @@ class S3TemplateTest {
     fun `object exists returns false on NotFound`() = runTest {
         coEvery { client.headObject(any<HeadObjectRequest>()) } throws NotFound { }
 
-        template.bucket("test-bucket").objectAt("missing.txt").exists() shouldBe false
+        template.bucket("test-bucket").key("missing.txt").exists() shouldBe false
     }
 
     @Test
-    fun `listObjects page returns the mapped page and passes prefix and maxKeys`() = runTest {
+    fun `list page returns the mapped page and passes prefix and maxKeys`() = runTest {
         val request = slot<ListObjectsV2Request>()
         coEvery { client.listObjectsV2(capture(request)) } returns
             ListObjectsV2Response {
@@ -144,7 +144,7 @@ class S3TemplateTest {
                 keyCount = 1
             }
 
-        val page = template.bucket("test-bucket").listObjects("docs/").maxKeys(10).page()
+        val page = template.bucket("test-bucket").list("docs/").maxKeys(10).page()
 
         page.contents.map { it.key } shouldBe listOf("docs/readme.txt")
         page.nextContinuationToken shouldBe "token-1"
@@ -155,11 +155,11 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `listObjects without options leaves them unset`() = runTest {
+    fun `list without options leaves them unset`() = runTest {
         val request = slot<ListObjectsV2Request>()
         coEvery { client.listObjectsV2(capture(request)) } returns ListObjectsV2Response { }
 
-        template.bucket("test-bucket").listObjects().page()
+        template.bucket("test-bucket").list().page()
 
         request.captured.bucket shouldBe "test-bucket"
         request.captured.prefix.shouldBeNull()
@@ -170,11 +170,11 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `listObjects passes delimiter continuationToken and startAfter`() = runTest {
+    fun `list passes delimiter continuationToken and startAfter`() = runTest {
         val request = slot<ListObjectsV2Request>()
         coEvery { client.listObjectsV2(capture(request)) } returns ListObjectsV2Response { }
 
-        template.bucket("test-bucket").listObjects()
+        template.bucket("test-bucket").list()
             .delimiter("/")
             .continuationToken("token-1")
             .startAfter("docs/a.txt")
@@ -186,7 +186,7 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `listObjects flow follows continuation tokens and completes after the last page`() = runTest {
+    fun `list flow follows continuation tokens and completes after the last page`() = runTest {
         val requests = mutableListOf<ListObjectsV2Request>()
         coEvery { client.listObjectsV2(any<ListObjectsV2Request>()) } coAnswers {
             val request = firstArg<ListObjectsV2Request>()
@@ -202,7 +202,7 @@ class S3TemplateTest {
             }
         }
 
-        val keys = template.bucket("test-bucket").listObjects("docs/").maxKeys(2).flow().map { it.key }.toList()
+        val keys = template.bucket("test-bucket").list("docs/").maxKeys(2).flow().map { it.key }.toList()
 
         keys shouldBe listOf("docs/a.txt", "docs/b.txt", "docs/c.txt")
         requests shouldHaveSize 2
@@ -214,7 +214,7 @@ class S3TemplateTest {
         val request = slot<PutObjectRequest>()
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { eTag = "etag-1" }
 
-        val result = template.bucket("test-bucket").objectAt("greeting.txt")
+        val result = template.bucket("test-bucket").key("greeting.txt")
             .put("hello", "text/plain")
 
         result shouldBe PutObjectResult(eTag = "etag-1", versionId = null)
@@ -230,7 +230,7 @@ class S3TemplateTest {
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { }
         val bytes = byteArrayOf(1, 2, 3)
 
-        template.bucket("test-bucket").objectAt("data.bin").put(bytes)
+        template.bucket("test-bucket").key("data.bin").put(bytes)
 
         request.captured.body?.toByteArray() shouldBe bytes
     }
@@ -240,7 +240,7 @@ class S3TemplateTest {
         val request = slot<PutObjectRequest>()
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").put("hello")
+        template.bucket("test-bucket").key("greeting.txt").put("hello")
 
         request.captured.contentType.shouldBeNull()
         request.captured.metadata.shouldBeNull()
@@ -253,7 +253,7 @@ class S3TemplateTest {
         coEvery { client.putObject(capture(request)) } returns PutObjectResponse { }
         val metadata = mapOf("owner" to "team-a", "purpose" to "demo")
 
-        template.bucket("test-bucket").objectAt("greeting.txt")
+        template.bucket("test-bucket").key("greeting.txt")
             .put("hello") {
                 metadata(metadata)
                 storageClass(StorageClass.StandardIa)
@@ -272,7 +272,7 @@ class S3TemplateTest {
                 versionId = "v-9"
             }
 
-        val result = template.bucket("test-bucket").objectAt("src.txt")
+        val result = template.bucket("test-bucket").key("src.txt")
             .copyTo("dst.txt") { storageClass(StorageClass.StandardIa) }
 
         result shouldBe CopyObjectResult(lastModified = null, eTag = "etag-2", versionId = "v-9")
@@ -336,7 +336,7 @@ class S3TemplateTest {
                 versionId = "v-1"
             }
 
-        val result = template.bucket("test-bucket").objectAt("greeting.txt").delete()
+        val result = template.bucket("test-bucket").key("greeting.txt").delete()
 
         result shouldBe DeleteObjectResult(deleteMarker = true, versionId = "v-1")
         request.captured.bucket shouldBe "test-bucket"
@@ -355,7 +355,7 @@ class S3TemplateTest {
                 }
         }
         try {
-            val url = S3Template(realClient).bucket("test-bucket").objectAt("greeting.txt").presignGet(15.minutes)
+            val url = S3Template(realClient).bucket("test-bucket").key("greeting.txt").presignGet(15.minutes)
 
             url.toString() shouldStartWith "https://test-bucket.s3.us-east-1.amazonaws.com/greeting.txt?"
             url.parameters.decodedParameters["X-Amz-Expires"] shouldBe listOf("900")
@@ -376,7 +376,7 @@ class S3TemplateTest {
             transform(GetObjectResponse { body = ByteStream.fromBytes(bytes) })
         }
 
-        val result = template.bucket("test-bucket").objectAt("greeting.txt").get().bytes()
+        val result = template.bucket("test-bucket").key("greeting.txt").bytes()
 
         result shouldBe bytes
         request.captured.bucket shouldBe "test-bucket"
@@ -395,7 +395,7 @@ class S3TemplateTest {
             transform(GetObjectResponse { body = ByteStream.fromBytes("part".encodeToByteArray()) })
         }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").get("bytes=0-3").versionId("v-7").bytes()
+        template.bucket("test-bucket").key("greeting.txt").bytes(range = "bytes=0-3", versionId = "v-7")
 
         request.captured.range shouldBe "bytes=0-3"
         request.captured.versionId shouldBe "v-7"
@@ -411,7 +411,7 @@ class S3TemplateTest {
             transform(GetObjectResponse { body = ByteStream.fromBytes(text.encodeToByteArray()) })
         }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").get().string() shouldBe text
+        template.bucket("test-bucket").key("greeting.txt").string() shouldBe text
     }
 
     @Test
@@ -423,22 +423,15 @@ class S3TemplateTest {
             transform(GetObjectResponse { })
         }
 
-        template.bucket("test-bucket").objectAt("greeting.txt").get().string().shouldBeNull()
+        template.bucket("test-bucket").key("greeting.txt").string().shouldBeNull()
     }
 
     @Test
-    fun `spec factories make no request until a terminal is called`() = runTest {
-        val bucket = template.bucket("test-bucket")
-
-        val listSpec = bucket.listObjects("docs/").maxKeys(10)
-        val getSpec = bucket.objectAt("greeting.txt").get("bytes=0-4")
+    fun `list spec factory makes no request until a terminal is called`() = runTest {
+        val listSpec = template.bucket("test-bucket").list("docs/").maxKeys(10)
         listSpec.delimiter("/")
-        getSpec.versionId("v-1")
 
         coVerify(exactly = 0) { client.listObjectsV2(any<ListObjectsV2Request>()) }
-        coVerify(exactly = 0) {
-            client.getObject(any<GetObjectRequest>(), any<suspend (GetObjectResponse) -> ByteArray?>())
-        }
         coVerify(exactly = 0) { client.putObject(any<PutObjectRequest>()) }
     }
 }

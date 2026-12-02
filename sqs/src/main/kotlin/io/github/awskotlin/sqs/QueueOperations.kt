@@ -14,12 +14,12 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 /**
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
  *
- * Standard queues only; no implicit queue creation. The selector (queue name or URL)
- * is resolved lazily on the first terminal. Create queues with
- * [SqsTemplate.createQueue].
+ * Standard queues only. The selector (queue name or URL) is resolved lazily on the
+ * first terminal that needs a URL. Create this queue with [create] (idempotent when
+ * the queue already exists with identical attributes).
  *
- * [send] is a direct suspend terminal that accepts an optional trailing configuration
- * lambda ([SendSpec] receiver) for rich options. [receive] returns a [ReceiveSpec]
+ * [create] and [send] are direct suspend terminals that accept an optional trailing
+ * configuration lambda for rich options. [receive] returns a [ReceiveSpec]
  * configured by chained methods; its terminals [ReceiveSpec.single],
  * [ReceiveSpec.singleOrNull], [ReceiveSpec.list] and [ReceiveSpec.flow] perform the
  * request. [url], [exists], [acknowledge] and [reject] execute directly.
@@ -35,6 +35,17 @@ class QueueOperations internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
 ) {
+    /**
+     * Creates this queue; options are set by calling the option methods in the
+     * optional trailing [configure] lambda ([CreateQueueSpec] receiver). A direct
+     * suspend terminal that returns the create result with the queue URL. Creation
+     * is idempotent when the queue already exists with identical attributes.
+     *
+     * The selector passed to [SqsTemplate.queue] is used as the queue name.
+     */
+    suspend fun create(configure: CreateQueueSpec.() -> Unit = {}): CreateQueueResult =
+        CreateQueueSpec(client, queueNameOrUrl).apply(configure).execute()
+
     /**
      * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
      * invalid values throw [SqsClientException] with [SqsClientException.Code.VALIDATION]),

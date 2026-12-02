@@ -18,13 +18,11 @@ dependencyManagement {
 }
 
 dependencies {
+    api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinSecretManager)
-    implementation(libs.kotlinStdlib)
-    implementation(libs.kotlinCoroutinesCore)
-    testImplementation(libs.bundles.kotest)
-    testImplementation(libs.bundles.mockk)
+    implementation(libs.bundles.kotlin)
     testImplementation(libs.bundles.kotlintest)
-    testImplementation(libs.kotlinCoroutinesTest)
+    testImplementation(libs.bundles.mockk)
     testRuntimeOnly(libs.junitPlatformLauncher)
 }
 

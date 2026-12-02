@@ -14,7 +14,6 @@ updates:
       spring:
         patterns:
           - "org.springframework*:*"
-          - "io.projectreactor*:*"
           - "tools.jackson*:*"
       aws:
         patterns:

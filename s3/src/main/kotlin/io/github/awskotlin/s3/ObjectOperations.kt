@@ -7,6 +7,7 @@ import aws.sdk.kotlin.services.s3.model.GetObjectRequest
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.presigners.presignGetObject
 import aws.smithy.kotlin.runtime.content.ByteStream
+import aws.smithy.kotlin.runtime.content.toByteArray
 import aws.smithy.kotlin.runtime.net.url.Url
 import java.nio.file.Path
 import kotlin.io.path.readBytes
@@ -14,11 +15,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Object-scoped S3 operations. Created via [BucketOperations.objectAt].
+ * Object-scoped S3 operations. Created via [BucketOperations.key].
  *
  * [put] and [copyTo] are direct suspend terminals that accept an optional trailing
- * configuration lambda for rich options; [get] returns a spec whose terminals
- * [GetObjectSpec.bytes] and [GetObjectSpec.string] perform the request.
+ * configuration lambda for rich options. [bytes] and [string] download the object;
+ * optional [range] and [versionId] cover the less-common GetObject options.
  */
 class ObjectOperations internal constructor(
     private val client: S3Client,
@@ -74,11 +75,27 @@ class ObjectOperations internal constructor(
     ): PutObjectResult = PutObjectSpec(client, bucket, key, body, contentType).apply(configure).execute()
 
     /**
-     * Returns accumulating options for downloading the object. The frequently-used [range]
-     * (for example `bytes=0-1023`) is a direct parameter; further options accumulate on the spec.
-     * No request is made until [GetObjectSpec.bytes] or [GetObjectSpec.string].
+     * Downloads the object content, or returns `null` when the response has no body.
+     *
+     * The optional [range] (for example `bytes=0-1023`) and [versionId] cover the less-common
+     * GetObject options. The streaming body is consumed inside the SDK response-transform
+     * overload so the underlying HTTP connection is released before this method returns.
      */
-    fun get(range: String? = null): GetObjectSpec = GetObjectSpec(client, bucket, key, range)
+    suspend fun bytes(range: String? = null, versionId: String? = null): ByteArray? = client.getObject(
+        GetObjectRequest {
+            bucket = this@ObjectOperations.bucket
+            key = this@ObjectOperations.key
+            this.range = range
+            this.versionId = versionId
+        },
+    ) { it.body?.toByteArray() }
+
+    /**
+     * Downloads the object content decoded as UTF-8 text, or `null` when the response has no body.
+     * See [bytes] for [range] and [versionId].
+     */
+    suspend fun string(range: String? = null, versionId: String? = null): String? =
+        bytes(range, versionId)?.toString(Charsets.UTF_8)
 
     /**
      * Copies this object to [destinationKey] in the same bucket; options are set by calling

@@ -18,6 +18,7 @@ dependencyManagement {
 }
 
 dependencies {
+    api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinSns)
     api(libs.awsSqs)
     implementation(libs.kotlinStdlib)

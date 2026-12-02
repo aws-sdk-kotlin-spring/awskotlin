@@ -74,7 +74,7 @@ See the [examples](https://github.com/aws-sdk-kotlin-spring/examples) repository
 | --- | --- |
 | Spring Boot | 4.2.0 |
 | Kotlin | 2.4.21 |
-| AWS SDK for Kotlin | 1.9.45 |
+| AWS SDK for Kotlin | 1.9.51 (`aws.sdk.kotlin:bom`) |
 | Java | 21 |
 | Gradle | 9.9.2 |
 

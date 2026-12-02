@@ -18,6 +18,7 @@ dependencyManagement {
 }
 
 dependencies {
+    api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinHttp)
     // aws-http does not transitively expose aws-config, which contains the credentials providers.
     api(libs.awsSdkKotlinConfig)

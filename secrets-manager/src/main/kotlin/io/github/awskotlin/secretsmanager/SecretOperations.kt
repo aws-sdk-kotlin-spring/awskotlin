@@ -1,21 +1,30 @@
 package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
+import aws.sdk.kotlin.services.secretsmanager.getSecretValue
 
 /**
  * Secret-scoped Secrets Manager operations. Created via [SecretsManagerTemplate.secret].
  *
- * [get] returns a spec for reading; its terminals [GetSecretSpec.string] and
- * [GetSecretSpec.bytes] perform the request. [create], [update] and [delete] are direct
- * suspend terminals that accept an optional trailing configuration lambda for rich
- * options. SDK exceptions propagate unchanged.
+ * [string] and [bytes] are direct suspend terminals for reading; optional [versionId] and
+ * [versionStage] cover less-common GetSecretValue options. [create], [update] and [delete]
+ * are direct suspend terminals that accept an optional trailing configuration lambda for
+ * rich options. SDK exceptions propagate unchanged.
  */
 class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String,) {
     /**
-     * Returns accumulating options for retrieving the secret value. No request is made until
-     * [GetSecretSpec.string] or [GetSecretSpec.bytes].
+     * Retrieves the secret as a string; `null` for binary secrets or an absent value.
+     * Optional [versionId] and [versionStage] select a specific version.
      */
-    fun get(): GetSecretSpec = GetSecretSpec(client, secretId)
+    suspend fun string(versionId: String? = null, versionStage: String? = null): String? =
+        fetch(versionId, versionStage).secretString
+
+    /**
+     * Retrieves the secret as raw bytes; `null` for string secrets or an absent value.
+     * Optional [versionId] and [versionStage] select a specific version.
+     */
+    suspend fun bytes(versionId: String? = null, versionStage: String? = null): ByteArray? =
+        fetch(versionId, versionStage).secretBinary
 
     /**
      * Creates a new secret named [secretId] with the given [secretValue]; the commonly-used
@@ -51,4 +60,10 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
         forceDeleteWithoutRecovery: Boolean = false,
         configure: DeleteSecretSpec.() -> Unit = {},
     ): DeleteSecretResult = DeleteSecretSpec(client, secretId, forceDeleteWithoutRecovery).apply(configure).execute()
+
+    private suspend fun fetch(versionId: String?, versionStage: String?) = client.getSecretValue {
+        secretId = this@SecretOperations.secretId
+        this.versionId = versionId
+        this.versionStage = versionStage
+    }
 }

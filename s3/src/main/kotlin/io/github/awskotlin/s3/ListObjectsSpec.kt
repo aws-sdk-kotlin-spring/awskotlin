@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.flow
 import aws.sdk.kotlin.services.s3.model.Object as S3Object
 
 /**
- * Accumulating options for a ListObjectsV2 listing created by [BucketOperations.listObjects].
+ * Accumulating options for a ListObjectsV2 listing created by [BucketOperations.list].
  *
- * The frequently-used prefix is a direct parameter on [BucketOperations.listObjects]; the
+ * The frequently-used prefix is a direct parameter on [BucketOperations.list]; the
  * less-common options accumulate fluently. [page] executes a single request; [flow] follows
  * continuation tokens automatically. SDK exceptions propagate unchanged.
  */

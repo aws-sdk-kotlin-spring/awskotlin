@@ -47,7 +47,7 @@ class BucketOperations internal constructor(private val client: S3Client, privat
      * parameter; further options accumulate on the spec. No request is made until
      * [ListObjectsSpec.page] (a single page) or [ListObjectsSpec.flow] (auto-paginated).
      */
-    fun listObjects(prefix: String? = null): ListObjectsSpec = ListObjectsSpec(client, bucket, prefix)
+    fun list(prefix: String? = null): ListObjectsSpec = ListObjectsSpec(client, bucket, prefix)
 
     /**
      * Deletes the objects with the given [keys] in a single batch request.
@@ -83,5 +83,5 @@ class BucketOperations internal constructor(private val client: S3Client, privat
     }
 
     /** Returns operations scoped to the object [key] in this bucket. No request is made. */
-    fun objectAt(key: String): ObjectOperations = ObjectOperations(client, bucket, key)
+    fun key(key: String): ObjectOperations = ObjectOperations(client, bucket, key)
 }

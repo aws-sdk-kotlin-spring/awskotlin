@@ -59,11 +59,11 @@ class OrderListener {
 }
 ```
 
-S3 works the same way with `S3Template` — chained options, outcome-shaped terminals:
+S3 works the same way with `S3Template` — scope to a bucket and key, then a direct suspend verb:
 
 ```kotlin
-s3.bucket("my-bucket").objectAt("hello.txt").put("Hello").contentType("text/plain").send()
-val bytes: ByteArray? = s3.bucket("my-bucket").objectAt("hello.txt").get().bytes()
+s3.bucket("my-bucket").key("hello.txt").put("Hello", "text/plain")
+val bytes: ByteArray? = s3.bucket("my-bucket").key("hello.txt").bytes()
 ```
 
 See the [examples](https://github.com/aws-sdk-kotlin-spring/examples) repository for a runnable Spring Boot application.

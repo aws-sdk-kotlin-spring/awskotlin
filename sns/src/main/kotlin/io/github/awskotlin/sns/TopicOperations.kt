@@ -9,8 +9,8 @@ import aws.sdk.kotlin.services.sns.deleteTopic
  * The topic selector (name or ARN) is resolved lazily on the first terminal.
  * [publish] and [subscribe] are direct suspend terminals that accept an optional
  * trailing configuration lambda for rich options. All operations propagate SDK
- * exceptions unchanged; an unresolvable topic name throws
- * [TopicNotFoundException].
+ * exceptions unchanged; an unresolvable topic name throws [SnsClientException] with
+ * [SnsClientException.Code.NOT_FOUND].
  */
 class TopicOperations internal constructor(
     private val client: SnsClient,

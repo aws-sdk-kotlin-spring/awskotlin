@@ -96,11 +96,12 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `publish with unresolvable topic name throws TopicNotFoundException without a publish call`() = runTest {
+    fun `publish with unresolvable topic name throws SnsClientException NOT_FOUND without a publish call`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
 
-        val thrown = shouldThrow<TopicNotFoundException> { template.topic("missing").publish("hello") }
+        val thrown = shouldThrow<SnsClientException> { template.topic("missing").publish("hello") }
 
+        thrown.code shouldBe SnsClientException.Code.NOT_FOUND
         thrown.message shouldBe "Topic not found: missing"
         coVerify(exactly = 0) { client.publish(any<PublishRequest>()) }
     }
@@ -177,7 +178,7 @@ class SnsTemplateTest {
     fun `subscribe without a subscriptionArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.subscribe(any<SubscribeRequest>()) } returns SubscribeResponse { }
 
-        shouldThrow<SnsException> {
+        shouldThrow<SnsClientException> {
             template.topic(topicArn).subscribe("email", "user@example.com")
         }
     }
@@ -252,7 +253,7 @@ class SnsTemplateTest {
     fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<SnsException> { template.createTopic("my-topic") }
+        shouldThrow<SnsClientException> { template.createTopic("my-topic") }
     }
 
     @Test

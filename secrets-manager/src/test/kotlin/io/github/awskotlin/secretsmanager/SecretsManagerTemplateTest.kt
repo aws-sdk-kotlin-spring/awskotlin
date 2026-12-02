@@ -114,7 +114,7 @@ class SecretsManagerTemplateTest {
         coEvery { client.createSecret(any<CreateSecretRequest>()) } returns
             CreateSecretResponse { name = "my-secret" }
 
-        shouldThrow<SecretsException> { template.secret("my-secret").create("v") }
+        shouldThrow<SecretsManagerClientException> { template.secret("my-secret").create("v") }
     }
 
     @Test

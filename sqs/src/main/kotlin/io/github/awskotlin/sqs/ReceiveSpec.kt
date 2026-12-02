@@ -2,11 +2,13 @@ package io.github.awskotlin.sqs
 
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageSystemAttributeName
+import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.receiveMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
  * Accumulating options for a receive created by [QueueOperations.receive]. Options
@@ -16,13 +18,13 @@ import kotlin.time.Duration.Companion.seconds
  * Standard queues only; no implicit queue creation.
  *
  * [timeout] is clamped to 0..20 seconds for long polling; negative values throw
- * [SqsException]. [SqsAcknowledgementMode.AUTO] deletes each message after
- * successful conversion; [SqsAcknowledgementMode.MANUAL] leaves messages in flight.
- * Conversion failures are governed by [onConversionError]: with
- * [ConversionErrorPolicy.FAIL] (the default) they throw
- * [MessageConversionException] and delete nothing; with
- * [ConversionErrorPolicy.SKIP] the failed messages are dropped from the results and
- * left in the queue — they are never deleted in that mode.
+ * [SqsClientException] with [SqsClientException.Code.VALIDATION].
+ * [SqsAcknowledgementMode.AUTO] deletes each message after successful conversion;
+ * [SqsAcknowledgementMode.MANUAL] leaves messages in flight. Conversion failures are
+ * governed by [onConversionError]: with [ConversionErrorPolicy.FAIL] (the default) they
+ * throw [SqsClientException] with [SqsClientException.Code.CONVERSION] and delete
+ * nothing; with [ConversionErrorPolicy.SKIP] the failed messages are dropped from the
+ * results and left in the queue — they are never deleted in that mode.
  */
 class ReceiveSpec<T : Any> internal constructor(
     private val client: SqsClient,
@@ -83,14 +85,20 @@ class ReceiveSpec<T : Any> internal constructor(
 
     private suspend fun poll(count: Int): List<SqsMessage<T>> {
         if (timeout.isNegative()) {
-            throw SqsException("timeout must not be negative, got $timeout")
+            throw SqsClientException(
+                SqsClientException.Code.VALIDATION,
+                "timeout must not be negative, got $timeout",
+            )
         }
         if (count !in 1..10) {
-            throw SqsException("maxMessages must be between 1 and 10, got $count")
+            throw SqsClientException(
+                SqsClientException.Code.VALIDATION,
+                "maxMessages must be between 1 and 10, got $count",
+            )
         }
         val waitTimeSeconds = timeout.inWholeSeconds.coerceIn(0, MAX_WAIT_TIME_SECONDS).toInt()
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
-        val response = mapSqsSdkErrors(queueNameOrUrl, "receive message") {
+        val response = try {
             client.receiveMessage {
                 this.queueUrl = queueUrl
                 maxNumberOfMessages = count
@@ -99,6 +107,14 @@ class ReceiveSpec<T : Any> internal constructor(
                 messageAttributeNames = listOf("All")
                 messageSystemAttributeNames = listOf(MessageSystemAttributeName.All)
             }
+        } catch (e: QueueDoesNotExist) {
+            throw SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: $queueNameOrUrl", e)
+        } catch (e: SdkSqsException) {
+            throw SqsClientException(
+                SqsClientException.Code.OPERATION,
+                "Failed to receive message on $queueNameOrUrl",
+                e,
+            )
         }
         // Convert all messages before any delete: with the FAIL policy a conversion failure
         // must leave every message in the queue.
@@ -106,7 +122,8 @@ class ReceiveSpec<T : Any> internal constructor(
             val body = message.body ?: ""
             val payload = try {
                 converter.fromBody(body, targetType)
-            } catch (e: MessageConversionException) {
+            } catch (e: SqsClientException) {
+                if (e.code != SqsClientException.Code.CONVERSION) throw e
                 if (conversionErrorPolicy == ConversionErrorPolicy.SKIP) return@mapNotNull null
                 throw e
             }

@@ -15,29 +15,41 @@ import kotlinx.serialization.json.contentOrNull
  * listener, and call [parse] to obtain an [SnsNotification].
  *
  * Unknown envelope fields are ignored. A missing or unknown `Type`, or a missing required
- * `MessageId`, `TopicArn` or `Message` field, raises [SnsNotificationParseException].
+ * `MessageId`, `TopicArn` or `Message` field, raises [SnsClientException] with
+ * [SnsClientException.Code.PARSE].
  */
 object SnsNotificationParser {
     /**
      * Parses [body] as an SNS JSON notification envelope.
      *
-     * @throws SnsNotificationParseException if the body is not valid JSON, is not a JSON
-     * object, has a missing/unknown `Type`, or lacks a required string field.
+     * @throws SnsClientException with [SnsClientException.Code.PARSE] if the body is not
+     * valid JSON, is not a JSON object, has a missing/unknown `Type`, or lacks a required
+     * string field.
      */
     fun parse(body: String): SnsNotification {
         val root =
             try {
                 Json.parseToJsonElement(body)
             } catch (e: SerializationException) {
-                throw SnsNotificationParseException("SNS notification envelope is not valid JSON", e)
+                throw SnsClientException(
+                    SnsClientException.Code.PARSE,
+                    "SNS notification envelope is not valid JSON",
+                    e,
+                )
             }
         if (root !is JsonObject) {
-            throw SnsNotificationParseException("SNS notification envelope must be a JSON object")
+            throw SnsClientException(
+                SnsClientException.Code.PARSE,
+                "SNS notification envelope must be a JSON object",
+            )
         }
         val rawType = requiredText(root, "Type")
         val type =
             SnsNotificationType.entries.firstOrNull { it.name == rawType }
-                ?: throw SnsNotificationParseException("Unknown SNS notification Type '$rawType'")
+                ?: throw SnsClientException(
+                    SnsClientException.Code.PARSE,
+                    "Unknown SNS notification Type '$rawType'",
+                )
         return SnsNotification(
             type = type,
             messageId = requiredText(root, "MessageId"),
@@ -56,8 +68,9 @@ object SnsNotificationParser {
     private fun requiredText(root: JsonObject, field: String): String {
         val element = root[field]
         if (element !is JsonPrimitive || !element.isString) {
-            throw SnsNotificationParseException(
-                "SNS notification envelope is missing required string field '$field'"
+            throw SnsClientException(
+                SnsClientException.Code.PARSE,
+                "SNS notification envelope is missing required string field '$field'",
             )
         }
         return element.content

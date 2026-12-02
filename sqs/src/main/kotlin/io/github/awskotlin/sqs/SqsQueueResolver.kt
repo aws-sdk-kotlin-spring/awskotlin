@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
  * URLs (`https://` or `http://`) pass through unchanged. Names are resolved with
  * `getQueueUrl`; the cache is guarded by a [Mutex] so concurrent coroutines never
  * trigger duplicate lookups for the same name. FIFO queues (`.fifo` suffix) are
- * rejected with [SqsException] before any SDK call.
+ * rejected with [SqsClientException] ([SqsClientException.Code.VALIDATION]) before any SDK call.
  */
 class SqsQueueResolver(private val client: SqsClient) {
     private val mutex = Mutex()
@@ -21,7 +21,10 @@ class SqsQueueResolver(private val client: SqsClient) {
     /** Returns the queue URL for [queueNameOrUrl]. */
     suspend fun resolve(queueNameOrUrl: String): String {
         if (queueNameOrUrl.endsWith(".fifo")) {
-            throw SqsException("FIFO queues are not supported: $queueNameOrUrl")
+            throw SqsClientException(
+                SqsClientException.Code.VALIDATION,
+                "FIFO queues are not supported: $queueNameOrUrl",
+            )
         }
         if (queueNameOrUrl.startsWith("https://") || queueNameOrUrl.startsWith("http://")) {
             return queueNameOrUrl
@@ -31,9 +34,16 @@ class SqsQueueResolver(private val client: SqsClient) {
                 val response = try {
                     client.getQueueUrl { queueName = queueNameOrUrl }
                 } catch (e: QueueDoesNotExist) {
-                    throw QueueNotFoundException(queueNameOrUrl, e)
+                    throw SqsClientException(
+                        SqsClientException.Code.NOT_FOUND,
+                        "Queue not found: $queueNameOrUrl",
+                        e,
+                    )
                 }
-                response.queueUrl ?: throw QueueNotFoundException(queueNameOrUrl)
+                response.queueUrl ?: throw SqsClientException(
+                    SqsClientException.Code.NOT_FOUND,
+                    "Queue not found: $queueNameOrUrl",
+                )
             }
         }
     }

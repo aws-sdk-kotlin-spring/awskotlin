@@ -1,3 +1,6 @@
+import com.adarshr.gradle.testlogger.TestLoggerExtension
+import com.adarshr.gradle.testlogger.theme.ThemeType
+import org.gradle.api.logging.LogLevel
 import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.publish.PublishingExtension
@@ -52,6 +55,22 @@ subprojects {
     plugins.withId("java-library") {
         apply(plugin = "maven-publish")
         apply(plugin = "signing")
+        apply(plugin = "com.adarshr.test-logger")
+
+        extensions.configure<TestLoggerExtension>("testlogger") {
+            theme = ThemeType.MOCHA
+            showExceptions = true
+            showStackTraces = true
+            showFullStackTraces = false
+            showCauses = true
+            slowThreshold = 2000
+            showSummary = true
+            showPassed = true
+            showSkipped = true
+            showFailed = true
+            showStandardStreams = false
+            logLevel = LogLevel.LIFECYCLE
+        }
 
         extensions.configure<JavaPluginExtension> {
             withSourcesJar()

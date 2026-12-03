@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Bean
 
 /**
  * Wraps the application's [SqsMessageConverter] so `@SqsListener` / receive targets of type
- * [io.github.awskotlin.sns.SnsNotification] are parsed with the SNS envelope parser.
+ * [io.github.awskotlin.sns.SnsNotification] are parsed by [SnsNotificationSqsMessageConverter].
  *
  * Active only when [SqsMessageConverter] is on the classpath (SQS module present). Ordered
  * after the SQS auto-configuration by name so the converter bean exists before wrapping.

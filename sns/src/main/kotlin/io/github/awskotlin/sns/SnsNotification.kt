@@ -11,7 +11,8 @@ import kotlinx.serialization.serializer
  * Field names follow the SNS envelope keys: `Type`, `MessageId`, `TopicArn`, `Message`,
  * `Subject`, `Timestamp`, `SignatureVersion`, `Signature`, `SigningCertURL`,
  * `UnsubscribeURL`, `Token`, `SequenceNumber` and `MessageAttributes`.
- * Obtain instances with [SnsNotificationParser.parse].
+ * Obtain instances via [SnsNotificationSqsMessageConverter] when receiving from SQS
+ * (for example an `@SqsListener` parameter of type [SnsNotification]).
  *
  * Decode a JSON [message] body with [decodeMessage] when the published payload is structured.
  *

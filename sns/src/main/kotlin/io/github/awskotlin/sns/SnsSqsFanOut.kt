@@ -12,7 +12,8 @@ import aws.sdk.kotlin.services.sqs.setQueueAttributes
  * queue policy and subscription before any SQS listener container starts.
  *
  * With [rawMessageDelivery] `false` (the default) the queue receives the SNS JSON envelope,
- * parseable with [SnsNotificationParser]; with `true` it receives the published body unchanged.
+ * convertible to [SnsNotification] via [SnsNotificationSqsMessageConverter]; with `true` it
+ * receives the published body unchanged.
  */
 class SnsSqsFanOut(val topic: String, val queue: String, val rawMessageDelivery: Boolean = false)
 

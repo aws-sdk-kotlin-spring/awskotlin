@@ -4,6 +4,7 @@ import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.plugins.signing.SigningExtension
+import org.jmailen.gradle.kotlinter.KotlinterExtension
 
 plugins {
     alias(libs.plugins.springBoot) apply false
@@ -15,6 +16,39 @@ plugins {
 }
 
 subprojects {
+    // Shared kotlinter + ktlint classpath pin for every Kotlin JVM module.
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        apply(plugin = "org.jmailen.kotlinter")
+
+        extensions.configure<KotlinterExtension>("kotlinter") {
+            ignoreLintFailures = false
+            ignoreFormatFailures = true
+            reporters = arrayOf("checkstyle", "plain")
+        }
+
+        // ktlint 1.8.0 (bundled by kotlinter) needs kotlin-compiler-embeddable 2.2.x;
+        // pin lint classpath only — compilation still uses the catalog Kotlin version.
+        // Register the rule in afterEvaluate so it runs after Kotlin/Spring version alignment.
+        afterEvaluate {
+            configurations.named("ktlint") {
+                resolutionStrategy.eachDependency {
+                    if (requested.group == "org.jetbrains.kotlin" &&
+                        requested.name in
+                        setOf(
+                            "kotlin-compiler-embeddable",
+                            "kotlin-daemon-embeddable",
+                            "kotlin-script-runtime",
+                            "kotlin-build-tools-api",
+                        )
+                    ) {
+                        useVersion("2.2.21")
+                        because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4.x")
+                    }
+                }
+            }
+        }
+    }
+
     plugins.withId("java-library") {
         apply(plugin = "maven-publish")
         apply(plugin = "signing")

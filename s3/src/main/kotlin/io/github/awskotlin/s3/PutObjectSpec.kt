@@ -1,9 +1,11 @@
 package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import aws.sdk.kotlin.services.s3.model.StorageClass
 import aws.sdk.kotlin.services.s3.putObject
 import aws.smithy.kotlin.runtime.content.ByteStream
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
  * Configuration receiver for [ObjectOperations.put]. The commonly-used content type is a
@@ -32,19 +34,30 @@ class PutObjectSpec internal constructor(
     }
 
     /** Uploads the object with the configured options. */
-    internal suspend fun execute(): PutObjectResult = mapS3Errors(
-        notFoundMessage = "Bucket or object not found: s3://$bucket/$key",
-        operationMessage = "Failed to put object s3://$bucket/$key"
-    ) {
-        val response = client.putObject {
-            bucket = this@PutObjectSpec.bucket
-            key = this@PutObjectSpec.key
-            this.body = this@PutObjectSpec.body
-            this.contentType = this@PutObjectSpec.contentType
-            this.metadata = this@PutObjectSpec.metadata
-            this.storageClass = this@PutObjectSpec.storageClass
+    internal suspend fun execute(): PutObjectResult {
+        val response = try {
+            client.putObject {
+                bucket = this@PutObjectSpec.bucket
+                key = this@PutObjectSpec.key
+                this.body = this@PutObjectSpec.body
+                this.contentType = this@PutObjectSpec.contentType
+                this.metadata = this@PutObjectSpec.metadata
+                this.storageClass = this@PutObjectSpec.storageClass
+            }
+        } catch (e: NoSuchBucket) {
+            throw S3ClientException(
+                S3ClientException.Code.NOT_FOUND,
+                "Bucket or object not found: s3://$bucket/$key",
+                e
+            )
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to put object s3://$bucket/$key",
+                e
+            )
         }
-        PutObjectResult(
+        return PutObjectResult(
             eTag = response.eTag,
             versionId = response.versionId
         )

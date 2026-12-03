@@ -1,7 +1,9 @@
 package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
 import aws.sdk.kotlin.services.secretsmanager.updateSecret
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Configuration receiver for [SecretOperations.update]. The commonly-used description is
@@ -28,18 +30,29 @@ class UpdateSecretSpec internal constructor(
      * @throws SecretsManagerClientException if the update response carries no ARN or name,
      * or when the SDK reports a modeled failure.
      */
-    internal suspend fun execute(): UpdateSecretResult = mapSecretsManagerErrors(
-        notFoundMessage = "Secret not found: $secretId",
-        operationMessage = "Failed to update secret $secretId"
-    ) {
-        val response = client.updateSecret {
-            secretId = this@UpdateSecretSpec.secretId
-            secretString = secretValue
-            // Qualified references: unqualified names would resolve to the request builder's own properties.
-            this.description = this@UpdateSecretSpec.description
-            this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
+    internal suspend fun execute(): UpdateSecretResult {
+        val response = try {
+            client.updateSecret {
+                secretId = this@UpdateSecretSpec.secretId
+                secretString = secretValue
+                // Qualified references: unqualified names would resolve to the request builder's own properties.
+                this.description = this@UpdateSecretSpec.description
+                this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
+            }
+        } catch (e: ResourceNotFoundException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.NOT_FOUND,
+                "Secret not found: $secretId",
+                e
+            )
+        } catch (e: SdkSecretsManagerException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.OPERATION,
+                "Failed to update secret $secretId",
+                e
+            )
         }
-        UpdateSecretResult(
+        return UpdateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
                 "UpdateSecret returned no ARN for $secretId"

@@ -2,7 +2,9 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.deleteSecret
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
 import aws.smithy.kotlin.runtime.time.toJvmInstant
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Configuration receiver for [SecretOperations.delete]. The commonly-used
@@ -27,16 +29,27 @@ class DeleteSecretSpec internal constructor(
     }
 
     /** Deletes the secret with the configured options. */
-    internal suspend fun execute(): DeleteSecretResult = mapSecretsManagerErrors(
-        notFoundMessage = "Secret not found: $secretId",
-        operationMessage = "Failed to delete secret $secretId"
-    ) {
-        val response = client.deleteSecret {
-            secretId = this@DeleteSecretSpec.secretId
-            this.forceDeleteWithoutRecovery = this@DeleteSecretSpec.forceDeleteWithoutRecovery
-            this.recoveryWindowInDays = this@DeleteSecretSpec.recoveryWindowInDays?.toLong()
+    internal suspend fun execute(): DeleteSecretResult {
+        val response = try {
+            client.deleteSecret {
+                secretId = this@DeleteSecretSpec.secretId
+                this.forceDeleteWithoutRecovery = this@DeleteSecretSpec.forceDeleteWithoutRecovery
+                this.recoveryWindowInDays = this@DeleteSecretSpec.recoveryWindowInDays?.toLong()
+            }
+        } catch (e: ResourceNotFoundException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.NOT_FOUND,
+                "Secret not found: $secretId",
+                e
+            )
+        } catch (e: SdkSecretsManagerException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.OPERATION,
+                "Failed to delete secret $secretId",
+                e
+            )
         }
-        DeleteSecretResult(
+        return DeleteSecretResult(
             arn = response.arn,
             name = response.name,
             deletionDate = response.deletionDate?.toJvmInstant()

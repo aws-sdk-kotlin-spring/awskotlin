@@ -2,6 +2,8 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.createSecret
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Configuration receiver for [SecretOperations.create]. The commonly-used description is
@@ -34,19 +36,30 @@ class CreateSecretSpec internal constructor(
      * @throws SecretsManagerClientException if the create response carries no ARN or name,
      * or when the SDK reports a modeled failure.
      */
-    internal suspend fun execute(): CreateSecretResult = mapSecretsManagerErrors(
-        notFoundMessage = "Secret not found: $secretId",
-        operationMessage = "Failed to create secret $secretId"
-    ) {
-        val response = client.createSecret {
-            name = this@CreateSecretSpec.secretId
-            secretString = secretValue
-            // Qualified references: unqualified names would resolve to the request builder's own properties.
-            this.description = this@CreateSecretSpec.description
-            this.kmsKeyId = this@CreateSecretSpec.kmsKeyId
-            this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
+    internal suspend fun execute(): CreateSecretResult {
+        val response = try {
+            client.createSecret {
+                name = this@CreateSecretSpec.secretId
+                secretString = secretValue
+                // Qualified references: unqualified names would resolve to the request builder's own properties.
+                this.description = this@CreateSecretSpec.description
+                this.kmsKeyId = this@CreateSecretSpec.kmsKeyId
+                this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
+            }
+        } catch (e: ResourceNotFoundException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.NOT_FOUND,
+                "Secret not found: $secretId",
+                e
+            )
+        } catch (e: SdkSecretsManagerException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.OPERATION,
+                "Failed to create secret $secretId",
+                e
+            )
         }
-        CreateSecretResult(
+        return CreateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
                 "CreateSecret returned no ARN for $secretId"

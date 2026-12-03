@@ -7,6 +7,7 @@ import aws.sdk.kotlin.services.s3.headBucket
 import aws.sdk.kotlin.services.s3.model.BucketLocationConstraint
 import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
 import aws.sdk.kotlin.services.s3.model.Delete
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
 import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
@@ -46,16 +47,19 @@ class BucketOperations internal constructor(private val client: S3Client, privat
      * [S3ClientException.Code.OPERATION].
      */
     suspend fun create(locationConstraint: BucketLocationConstraint? = null) {
-        mapS3Errors(
-            notFoundMessage = "Bucket not found: $bucket",
-            operationMessage = "Failed to create bucket $bucket"
-        ) {
+        try {
             client.createBucket {
                 bucket = this@BucketOperations.bucket
                 locationConstraint?.let {
                     createBucketConfiguration = CreateBucketConfiguration { this.locationConstraint = it }
                 }
             }
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to create bucket $bucket",
+                e
+            )
         }
     }
 
@@ -72,17 +76,24 @@ class BucketOperations internal constructor(private val client: S3Client, privat
      * Partial failures are reported in [DeleteObjectsResult.errors] rather than thrown;
      * request-level SDK failures are mapped to [S3ClientException].
      */
-    suspend fun deleteObjects(keys: List<String>): DeleteObjectsResult = mapS3Errors(
-        notFoundMessage = "Bucket not found: $bucket",
-        operationMessage = "Failed to delete objects in bucket $bucket"
-    ) {
-        val response = client.deleteObjects {
-            bucket = this@BucketOperations.bucket
-            delete = Delete {
-                objects = keys.map { key -> ObjectIdentifier { this.key = key } }
+    suspend fun deleteObjects(keys: List<String>): DeleteObjectsResult {
+        val response = try {
+            client.deleteObjects {
+                bucket = this@BucketOperations.bucket
+                delete = Delete {
+                    objects = keys.map { key -> ObjectIdentifier { this.key = key } }
+                }
             }
+        } catch (e: NoSuchBucket) {
+            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to delete objects in bucket $bucket",
+                e
+            )
         }
-        DeleteObjectsResult(
+        return DeleteObjectsResult(
             deleted = response.deleted.orEmpty().map {
                 DeletedObject(
                     key = it.key ?: "",

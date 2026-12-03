@@ -2,6 +2,8 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.getSecretValue
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Secret-scoped Secrets Manager operations. Created via [SecretsManagerTemplate.secret].
@@ -62,14 +64,23 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
         configure: DeleteSecretSpec.() -> Unit = {}
     ): DeleteSecretResult = DeleteSecretSpec(client, secretId, forceDeleteWithoutRecovery).apply(configure).execute()
 
-    private suspend fun fetch(versionId: String?, versionStage: String?) = mapSecretsManagerErrors(
-        notFoundMessage = "Secret not found: $secretId",
-        operationMessage = "Failed to get secret $secretId"
-    ) {
+    private suspend fun fetch(versionId: String?, versionStage: String?) = try {
         client.getSecretValue {
             secretId = this@SecretOperations.secretId
             this.versionId = versionId
             this.versionStage = versionStage
         }
+    } catch (e: ResourceNotFoundException) {
+        throw SecretsManagerClientException(
+            SecretsManagerClientException.Code.NOT_FOUND,
+            "Secret not found: $secretId",
+            e
+        )
+    } catch (e: SdkSecretsManagerException) {
+        throw SecretsManagerClientException(
+            SecretsManagerClientException.Code.OPERATION,
+            "Failed to get secret $secretId",
+            e
+        )
     }
 }

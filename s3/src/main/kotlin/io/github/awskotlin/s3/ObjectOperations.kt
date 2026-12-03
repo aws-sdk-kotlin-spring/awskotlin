@@ -4,6 +4,8 @@ import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.deleteObject
 import aws.sdk.kotlin.services.s3.headObject
 import aws.sdk.kotlin.services.s3.model.GetObjectRequest
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
+import aws.sdk.kotlin.services.s3.model.NoSuchKey
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.presigners.presignGetObject
 import aws.smithy.kotlin.runtime.content.ByteStream
@@ -83,10 +85,7 @@ class ObjectOperations internal constructor(
      * GetObject options. The streaming body is consumed inside the SDK response-transform
      * overload so the underlying HTTP connection is released before this method returns.
      */
-    suspend fun bytes(range: String? = null, versionId: String? = null): ByteArray? = mapS3Errors(
-        notFoundMessage = "Object not found: s3://$bucket/$key",
-        operationMessage = "Failed to get object s3://$bucket/$key"
-    ) {
+    suspend fun bytes(range: String? = null, versionId: String? = null): ByteArray? = try {
         client.getObject(
             GetObjectRequest {
                 bucket = this@ObjectOperations.bucket
@@ -95,6 +94,18 @@ class ObjectOperations internal constructor(
                 this.versionId = versionId
             }
         ) { it.body?.toByteArray() }
+    } catch (e: NoSuchKey) {
+        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+    } catch (e: NoSuchBucket) {
+        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+    } catch (e: NotFound) {
+        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+    } catch (e: SdkS3Exception) {
+        throw S3ClientException(
+            S3ClientException.Code.OPERATION,
+            "Failed to get object s3://$bucket/$key",
+            e
+        )
     }
 
     /**
@@ -116,15 +127,26 @@ class ObjectOperations internal constructor(
      * Deletes the object and returns the delete result with the `deleteMarker` flag and
      * `versionId` (populated for versioned buckets).
      */
-    suspend fun delete(): DeleteObjectResult = mapS3Errors(
-        notFoundMessage = "Object not found: s3://$bucket/$key",
-        operationMessage = "Failed to delete object s3://$bucket/$key"
-    ) {
-        val response = client.deleteObject {
-            bucket = this@ObjectOperations.bucket
-            key = this@ObjectOperations.key
+    suspend fun delete(): DeleteObjectResult {
+        val response = try {
+            client.deleteObject {
+                bucket = this@ObjectOperations.bucket
+                key = this@ObjectOperations.key
+            }
+        } catch (e: NoSuchKey) {
+            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+        } catch (e: NoSuchBucket) {
+            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+        } catch (e: NotFound) {
+            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to delete object s3://$bucket/$key",
+                e
+            )
         }
-        DeleteObjectResult(
+        return DeleteObjectResult(
             deleteMarker = response.deleteMarker == true,
             versionId = response.versionId
         )

@@ -2,9 +2,11 @@ package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.listObjectsV2
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import aws.sdk.kotlin.services.s3.model.Object as S3Object
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
  * Accumulating options for a ListObjectsV2 listing created by [BucketOperations.list].
@@ -52,19 +54,26 @@ class ListObjectsSpec internal constructor(
         } while (token != null)
     }
 
-    private suspend fun fetch(token: String?): S3Page = mapS3Errors(
-        notFoundMessage = "Bucket not found: $bucket",
-        operationMessage = "Failed to list objects in bucket $bucket"
-    ) {
-        val response = client.listObjectsV2 {
-            bucket = this@ListObjectsSpec.bucket
-            this.prefix = this@ListObjectsSpec.prefix
-            this.maxKeys = this@ListObjectsSpec.maxKeys
-            this.delimiter = this@ListObjectsSpec.delimiter
-            this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
-            this.startAfter = this@ListObjectsSpec.startAfter
+    private suspend fun fetch(token: String?): S3Page {
+        val response = try {
+            client.listObjectsV2 {
+                bucket = this@ListObjectsSpec.bucket
+                this.prefix = this@ListObjectsSpec.prefix
+                this.maxKeys = this@ListObjectsSpec.maxKeys
+                this.delimiter = this@ListObjectsSpec.delimiter
+                this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
+                this.startAfter = this@ListObjectsSpec.startAfter
+            }
+        } catch (e: NoSuchBucket) {
+            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to list objects in bucket $bucket",
+                e
+            )
         }
-        S3Page(
+        return S3Page(
             contents = response.contents.orEmpty(),
             commonPrefixes = response.commonPrefixes.orEmpty().mapNotNull { it.prefix },
             nextContinuationToken = response.nextContinuationToken,

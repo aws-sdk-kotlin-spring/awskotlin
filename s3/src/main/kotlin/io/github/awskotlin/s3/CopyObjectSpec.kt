@@ -2,8 +2,12 @@ package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.copyObject
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
+import aws.sdk.kotlin.services.s3.model.NoSuchKey
+import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.StorageClass
 import aws.smithy.kotlin.runtime.time.toJvmInstant
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
  * Configuration receiver for [ObjectOperations.copyTo]. Options are set by calling the
@@ -33,18 +37,41 @@ class CopyObjectSpec internal constructor(
     }
 
     /** Copies the object with the configured options. */
-    internal suspend fun execute(): CopyObjectResult = mapS3Errors(
-        notFoundMessage = "Object not found: s3://$bucket/$sourceKey",
-        operationMessage = "Failed to copy s3://$bucket/$sourceKey to s3://$bucket/$destinationKey"
-    ) {
-        val response = client.copyObject {
-            bucket = this@CopyObjectSpec.bucket
-            key = this@CopyObjectSpec.destinationKey
-            copySource = "${this@CopyObjectSpec.bucket}/${this@CopyObjectSpec.sourceKey}"
-            this.storageClass = this@CopyObjectSpec.storageClass
-            this.metadata = this@CopyObjectSpec.metadata
+    internal suspend fun execute(): CopyObjectResult {
+        val response = try {
+            client.copyObject {
+                bucket = this@CopyObjectSpec.bucket
+                key = this@CopyObjectSpec.destinationKey
+                copySource = "${this@CopyObjectSpec.bucket}/${this@CopyObjectSpec.sourceKey}"
+                this.storageClass = this@CopyObjectSpec.storageClass
+                this.metadata = this@CopyObjectSpec.metadata
+            }
+        } catch (e: NoSuchKey) {
+            throw S3ClientException(
+                S3ClientException.Code.NOT_FOUND,
+                "Object not found: s3://$bucket/$sourceKey",
+                e
+            )
+        } catch (e: NoSuchBucket) {
+            throw S3ClientException(
+                S3ClientException.Code.NOT_FOUND,
+                "Object not found: s3://$bucket/$sourceKey",
+                e
+            )
+        } catch (e: NotFound) {
+            throw S3ClientException(
+                S3ClientException.Code.NOT_FOUND,
+                "Object not found: s3://$bucket/$sourceKey",
+                e
+            )
+        } catch (e: SdkS3Exception) {
+            throw S3ClientException(
+                S3ClientException.Code.OPERATION,
+                "Failed to copy s3://$bucket/$sourceKey to s3://$bucket/$destinationKey",
+                e
+            )
         }
-        CopyObjectResult(
+        return CopyObjectResult(
             lastModified = response.copyObjectResult?.lastModified?.toJvmInstant(),
             eTag = response.copyObjectResult?.eTag,
             versionId = response.versionId

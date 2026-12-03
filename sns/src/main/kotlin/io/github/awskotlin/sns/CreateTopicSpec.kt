@@ -5,11 +5,10 @@ import aws.sdk.kotlin.services.sns.createTopic
 import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
 
 /**
- * Configuration receiver for [TopicAdminOperations.create] / [SnsTemplate.createTopic].
- * Options are set by calling the option methods inside the create configuration lambda;
- * the internal terminal [execute] creates the topic and returns its ARN. Creation is
- * idempotent for an existing topic name. Modeled SDK errors are mapped to
- * [SnsClientException].
+ * Configuration receiver for [SnsTemplate.createTopic]. Options are set by calling the
+ * option methods inside the create configuration lambda; the internal terminal [execute]
+ * creates the topic and returns its ARN. Creation is idempotent for an existing topic
+ * name. Modeled SDK errors are mapped to [SnsClientException].
  */
 class CreateTopicSpec internal constructor(private val client: SnsClient, private val name: String) {
     private var attributes: Map<String, String>? = null

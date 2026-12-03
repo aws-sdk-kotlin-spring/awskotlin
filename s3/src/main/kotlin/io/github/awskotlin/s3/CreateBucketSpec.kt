@@ -7,7 +7,7 @@ import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
 import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
- * Configuration receiver for [BucketAdminOperations.create]. Options are set by calling the
+ * Configuration receiver for [S3Template.createBucket]. Options are set by calling the
  * option methods inside the create configuration lambda; the internal terminal
  * [execute] creates the bucket. Modeled SDK errors are mapped to [S3ClientException].
  *

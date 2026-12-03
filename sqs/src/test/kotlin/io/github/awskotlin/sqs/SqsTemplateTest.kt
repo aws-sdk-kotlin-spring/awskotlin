@@ -187,14 +187,14 @@ class SqsTemplateTest {
     fun `exists returns true when the queue resolves`() = runTest {
         stubQueueUrl()
 
-        template.admin().queue(queueName).exists() shouldBe true
+        template.queueExists(queueName) shouldBe true
     }
 
     @Test
     fun `exists returns false when the queue does not resolve`() = runTest {
         coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } throws QueueDoesNotExist { }
 
-        template.admin().queue(queueName).exists() shouldBe false
+        template.queueExists(queueName) shouldBe false
     }
 
     @Test
@@ -583,7 +583,7 @@ class SqsTemplateTest {
         val url = queueUrl
         coEvery { client.createQueue(capture(request)) } returns CreateQueueResponse { queueUrl = url }
 
-        val result = template.admin().queue(queueName).create()
+        val result = template.createQueue(queueName)
 
         result shouldBe CreateQueueResult(queueUrl = queueUrl)
         request.captured.queueName shouldBe queueName
@@ -600,7 +600,7 @@ class SqsTemplateTest {
         val queueAttributes: Map<QueueAttributeName, String> = mapOf(QueueAttributeName.VisibilityTimeout to "30")
         val queueTags = mapOf("env" to "test")
 
-        template.admin().queue(queueName).create {
+        template.createQueue(queueName) {
             attributes(queueAttributes)
             tags(queueTags)
         }
@@ -614,7 +614,7 @@ class SqsTemplateTest {
         val failure = SdkSqsException("create denied")
         coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
 
-        val thrown = shouldThrow<SqsClientException> { template.admin().queue(queueName).create() }
+        val thrown = shouldThrow<SqsClientException> { template.createQueue(queueName) }
         thrown.code shouldBe SqsClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }

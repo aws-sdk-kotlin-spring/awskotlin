@@ -26,7 +26,7 @@ class SnsTopicResolver(private val client: SnsClient) {
 
     /**
      * Drops any cached ARN for [topicNameOrArn] so the next [resolve] re-queries SNS.
-     * Used when [TopicAdminOperations.exists] observes a modeled not-found after a stale hit.
+     * Used when [SnsTemplate.topicExists] observes a modeled not-found after a stale hit.
      */
     suspend fun invalidate(topicNameOrArn: String) {
         if (topicNameOrArn.startsWith("arn:")) return

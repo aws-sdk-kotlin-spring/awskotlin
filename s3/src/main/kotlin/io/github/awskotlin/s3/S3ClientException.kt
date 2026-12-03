@@ -6,7 +6,7 @@ package io.github.awskotlin.s3
  * [code] identifies the failure for programmatic handling; [message] and [cause] are for
  * diagnostics. Modeled SDK errors are mapped here with the original cause preserved:
  * `NotFound`, `NoSuchKey` and `NoSuchBucket` become [Code.NOT_FOUND]; other
- * `S3Exception`s become [Code.OPERATION]. [BucketAdminOperations.exists] and
+ * `S3Exception`s become [Code.OPERATION]. [S3Template.bucketExists] and
  * [ObjectOperations.exists] map not-found to `false` instead of throwing.
  */
 class S3ClientException(val code: Code, message: String, cause: Throwable? = null) : RuntimeException(message, cause) {

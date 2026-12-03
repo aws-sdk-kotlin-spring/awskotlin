@@ -58,7 +58,7 @@ class S3TemplateTest {
         val request = slot<HeadBucketRequest>()
         coEvery { client.headBucket(capture(request)) } returns HeadBucketResponse { }
 
-        template.admin().bucket("test-bucket").exists() shouldBe true
+        template.bucketExists("test-bucket") shouldBe true
         request.captured.bucket shouldBe "test-bucket"
     }
 
@@ -66,7 +66,7 @@ class S3TemplateTest {
     fun `bucket exists returns false on NotFound`() = runTest {
         coEvery { client.headBucket(any<HeadBucketRequest>()) } throws NotFound { }
 
-        template.admin().bucket("missing-bucket").exists() shouldBe false
+        template.bucketExists("missing-bucket") shouldBe false
     }
 
     @Test
@@ -74,7 +74,7 @@ class S3TemplateTest {
         val failure = SdkS3Exception("access denied")
         coEvery { client.headBucket(any<HeadBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<S3ClientException> { template.admin().bucket("test-bucket").exists() }
+        val thrown = shouldThrow<S3ClientException> { template.bucketExists("test-bucket") }
         thrown.code shouldBe S3ClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }
@@ -84,7 +84,7 @@ class S3TemplateTest {
         val request = slot<CreateBucketRequest>()
         coEvery { client.createBucket(capture(request)) } returns CreateBucketResponse { location = "/test-bucket" }
 
-        val result = template.admin().bucket("test-bucket").create()
+        val result = template.createBucket("test-bucket")
 
         result shouldBe CreateBucketResult(location = "/test-bucket")
         request.captured.bucket shouldBe "test-bucket"
@@ -97,7 +97,7 @@ class S3TemplateTest {
         coEvery { client.createBucket(capture(request)) } returns CreateBucketResponse { }
         val constraint = BucketLocationConstraint.fromValue("eu-west-1")
 
-        template.admin().bucket("test-bucket").create { locationConstraint(constraint) }
+        template.createBucket("test-bucket") { locationConstraint(constraint) }
 
         request.captured.createBucketConfiguration?.locationConstraint shouldBe constraint
     }
@@ -107,7 +107,7 @@ class S3TemplateTest {
         val failure = BucketAlreadyOwnedByYou { }
         coEvery { client.createBucket(any<CreateBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<S3ClientException> { template.admin().bucket("test-bucket").create() }
+        val thrown = shouldThrow<S3ClientException> { template.createBucket("test-bucket") }
         thrown.code shouldBe S3ClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }
@@ -117,7 +117,7 @@ class S3TemplateTest {
         val failure = BucketAlreadyExists { }
         coEvery { client.createBucket(any<CreateBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<S3ClientException> { template.admin().bucket("test-bucket").create() }
+        val thrown = shouldThrow<S3ClientException> { template.createBucket("test-bucket") }
         thrown.code shouldBe S3ClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }

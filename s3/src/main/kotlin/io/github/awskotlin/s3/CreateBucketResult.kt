@@ -1,6 +1,6 @@
 package io.github.awskotlin.s3
 
-/** Result of creating a bucket via [BucketAdminOperations.create]. */
+/** Result of creating a bucket via [S3Template.createBucket]. */
 data class CreateBucketResult(
     /** Location returned by CreateBucket, when present (for example `/bucket-name`). */
     val location: String?

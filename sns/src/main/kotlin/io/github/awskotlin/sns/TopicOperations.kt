@@ -5,8 +5,8 @@ import aws.sdk.kotlin.services.sns.SnsClient
 /**
  * Topic-scoped SNS operations for runtime publish / subscribe. Created via [SnsTemplate.topic].
  *
- * Topic create / exists / delete live on [SnsTemplate.admin] → [SnsAdmin.topic]
- * ([TopicAdminOperations]).
+ * Topic create / exists / delete live on [SnsTemplate.createTopic],
+ * [SnsTemplate.topicExists], and [SnsTemplate.deleteTopic].
  *
  * The topic selector (name or ARN) is resolved lazily on the first terminal that needs an
  * ARN. An unresolvable topic name throws [SnsClientException] with

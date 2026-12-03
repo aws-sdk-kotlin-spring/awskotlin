@@ -10,8 +10,8 @@ import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 /**
  * Bucket-scoped S3 operations for runtime object I/O. Created via [S3Template.bucket].
  *
- * Bucket create / exists / delete live on [S3Template.admin] → [S3Admin.bucket]
- * ([BucketAdminOperations]).
+ * Bucket create / exists / delete live on [S3Template.createBucket],
+ * [S3Template.bucketExists], and [S3Template.deleteBucket].
  *
  * Modeled SDK errors are mapped to [S3ClientException] with the original cause preserved.
  */

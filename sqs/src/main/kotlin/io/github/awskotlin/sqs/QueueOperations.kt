@@ -43,7 +43,9 @@ class QueueOperations internal constructor(
      * suspend terminal that returns the create result with the queue URL. Creation
      * is idempotent when the queue already exists with identical attributes.
      *
-     * The selector passed to [SqsTemplate.queue] is used as the queue name.
+     * Same resource pattern as [io.github.awskotlin.s3.BucketOperations.create] and
+     * [io.github.awskotlin.sns.TopicOperations.create]: scoped `create { }` plus
+     * [exists]. The selector passed to [SqsTemplate.queue] is used as the queue name.
      */
     suspend fun create(configure: CreateQueueSpec.() -> Unit = {}): CreateQueueResult =
         CreateQueueSpec(client, queueNameOrUrl).apply(configure).execute()
@@ -70,7 +72,13 @@ class QueueOperations internal constructor(
     /** Returns the resolved queue URL for the selector. */
     suspend fun url(): String = queueResolver.resolve(queueNameOrUrl)
 
-    /** Returns `true` when the queue exists; [SqsClientException.Code.NOT_FOUND] maps to `false`. */
+    /**
+     * Returns `true` when the queue exists.
+     *
+     * [SqsClientException.Code.NOT_FOUND] maps to `false`; every other
+     * [SqsClientException] propagates. Same contract as S3 bucket / SNS topic
+     * [exists][io.github.awskotlin.s3.BucketOperations.exists].
+     */
     suspend fun exists(): Boolean = try {
         queueResolver.resolve(queueNameOrUrl)
         true

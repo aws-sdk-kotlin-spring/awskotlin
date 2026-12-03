@@ -80,12 +80,13 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `create builds CreateBucketRequest and returns Unit`() = runTest {
+    fun `create builds CreateBucketRequest and returns the create result`() = runTest {
         val request = slot<CreateBucketRequest>()
         coEvery { client.createBucket(capture(request)) } returns CreateBucketResponse { location = "/test-bucket" }
 
-        template.bucket("test-bucket").create()
+        val result = template.bucket("test-bucket").create()
 
+        result shouldBe CreateBucketResult(location = "/test-bucket")
         request.captured.bucket shouldBe "test-bucket"
         request.captured.createBucketConfiguration.shouldBeNull()
     }
@@ -96,7 +97,7 @@ class S3TemplateTest {
         coEvery { client.createBucket(capture(request)) } returns CreateBucketResponse { }
         val constraint = BucketLocationConstraint.fromValue("eu-west-1")
 
-        template.bucket("test-bucket").create(constraint)
+        template.bucket("test-bucket").create { locationConstraint(constraint) }
 
         request.captured.createBucketConfiguration?.locationConstraint shouldBe constraint
     }

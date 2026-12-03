@@ -1,11 +1,8 @@
 package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
-import aws.sdk.kotlin.services.s3.createBucket
 import aws.sdk.kotlin.services.s3.deleteObjects
 import aws.sdk.kotlin.services.s3.headBucket
-import aws.sdk.kotlin.services.s3.model.BucketLocationConstraint
-import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
 import aws.sdk.kotlin.services.s3.model.Delete
 import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import aws.sdk.kotlin.services.s3.model.NotFound
@@ -15,11 +12,24 @@ import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 /**
  * Bucket-scoped S3 operations. Created via [S3Template.bucket].
  *
+ * [create] and [exists] follow the same resource pattern as SQS queues and SNS topics:
+ * [create] accepts an optional trailing configuration lambda; [exists] maps modeled
+ * not-found to `false` and wraps other SDK failures as [S3ClientException].
+ *
  * Modeled SDK errors are mapped to [S3ClientException] with the original cause
  * preserved: `NotFound` / `NoSuchBucket` become [S3ClientException.Code.NOT_FOUND];
  * other [SdkS3Exception]s become [S3ClientException.Code.OPERATION].
  */
 class BucketOperations internal constructor(private val client: S3Client, private val bucket: String) {
+    /**
+     * Creates this bucket; options are set by calling the option methods in the optional
+     * trailing [configure] lambda ([CreateBucketSpec] receiver). A direct suspend terminal
+     * that returns the create result. Not idempotent: conflicts such as
+     * `BucketAlreadyOwnedByYou` become [S3ClientException.Code.OPERATION].
+     */
+    suspend fun create(configure: CreateBucketSpec.() -> Unit = {}): CreateBucketResult =
+        CreateBucketSpec(client, bucket).apply(configure).execute()
+
     /**
      * Returns `true` when the bucket exists and is accessible.
      *
@@ -37,30 +47,6 @@ class BucketOperations internal constructor(private val client: S3Client, privat
             "Failed to check whether bucket $bucket exists",
             e
         )
-    }
-
-    /**
-     * Creates this bucket. When [locationConstraint] is unset the client's region applies
-     * (no `CreateBucketConfiguration` is sent, as required for `us-east-1`).
-     *
-     * Not idempotent: conflicts such as `BucketAlreadyOwnedByYou` become
-     * [S3ClientException.Code.OPERATION].
-     */
-    suspend fun create(locationConstraint: BucketLocationConstraint? = null) {
-        try {
-            client.createBucket {
-                bucket = this@BucketOperations.bucket
-                locationConstraint?.let {
-                    createBucketConfiguration = CreateBucketConfiguration { this.locationConstraint = it }
-                }
-            }
-        } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to create bucket $bucket",
-                e
-            )
-        }
     }
 
     /**

@@ -7,10 +7,10 @@ AWS SDK for Kotlin integration with Spring Boot: fluent, coroutine-friendly temp
 ## Modules
 
 - `awskotlin-core`: shared auto-configuration, `awskotlin.*` configuration properties, and credentials provider support.
-- `awskotlin-s3`: `S3Template` with bucket- and object-scoped operations.
+- `awskotlin-s3`: `S3Template` with bucket- and key-scoped operations.
 - `awskotlin-secrets-manager`: `SecretsManagerTemplate` for secret retrieval.
-- `awskotlin-sqs`: `SqsTemplate`, `@SqsListener` annotation-driven listeners, and a kotlinx.serialization message converter.
-- `awskotlin-sns`: `SnsTemplate` and SNS notification parsing (including SNS→SQS fan-out).
+- `awskotlin-sqs`: `SqsTemplate`, `@SqsListener` annotation-driven listeners, and message converters (kotlinx.serialization by default, Jackson 3 when Boot prefers Jackson).
+- `awskotlin-sns`: `SnsTemplate`/`SnsOperations` and SNS notification parsing (including SNS→SQS fan-out).
 - `awskotlin-{s3,secrets-manager,sqs,sns}-spring-boot-starter`: Spring Boot auto-configuration for each service.
 
 ## Usage
@@ -47,7 +47,7 @@ Send and receive messages with the auto-configured `SqsTemplate`:
 ```kotlin
 @Service
 class OrderMessaging(private val sqs: SqsTemplate) {
-    suspend fun send(event: OrderEvent) = sqs.queue("orders").message(event).send()
+    suspend fun send(event: OrderEvent) = sqs.queue("orders").send(event)
 }
 
 @Component

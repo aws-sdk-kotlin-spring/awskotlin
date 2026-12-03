@@ -99,7 +99,8 @@ class SqsListenerAnnotationRegistrarTest {
     fun `missing queue fails registrar startup`() = runTest {
         stubQueue("a", urlA)
         stubQueue("c", urlC)
-        coEvery { resolver.resolve("b") } throws SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: b")
+        coEvery { resolver.resolve("b") } throws
+            SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: b")
         val registrar = SqsListenerAnnotationRegistrar(template, resolver, scope = this)
         registrar.postProcessAfterInitialization(AnnotatedBean(), "listener")
 

@@ -186,7 +186,8 @@ class SqsListenerContainerTest {
 
     @Test
     fun `missing queue fails startup without polling`() = runTest {
-        coEvery { resolver.resolve("missing") } throws SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: missing")
+        coEvery { resolver.resolve("missing") } throws
+            SqsClientException(SqsClientException.Code.NOT_FOUND, "Queue not found: missing")
         val container =
             SqsListenerContainer(endpoint(ListenerBean::plain, listOf("missing")), template, resolver, scope = this)
 

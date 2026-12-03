@@ -318,10 +318,9 @@ class SqsAutoConfigurationTest {
 @Configuration(proxyBeanMethods = false)
 class JsonMapperConfiguration {
     @Bean
-    fun jsonMapper(): JsonMapper =
-        JsonMapper.builder()
-            .addModule(kotlinModule())
-            .build()
+    fun jsonMapper(): JsonMapper = JsonMapper.builder()
+        .addModule(kotlinModule())
+        .build()
 }
 
 @Configuration(proxyBeanMethods = false)

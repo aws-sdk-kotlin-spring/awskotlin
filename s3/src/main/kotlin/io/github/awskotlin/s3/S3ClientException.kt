@@ -8,11 +8,7 @@ package io.github.awskotlin.s3
  * unchanged and `exists()` checks map the modeled `NotFound` to `false` — but this type
  * gives one catch surface for any template-raised error the module adds later.
  */
-class S3ClientException(
-    val code: Code,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause) {
+class S3ClientException(val code: Code, message: String, cause: Throwable? = null,) : RuntimeException(message, cause) {
     /** Stable failure codes for [S3ClientException]. */
     enum class Code {
         /** Invalid arguments before an SDK call. */

@@ -15,9 +15,7 @@ import tools.jackson.module.kotlin.kotlinModule
  * apply. Conversion failures are wrapped in [SqsClientException] with
  * [SqsClientException.Code.CONVERSION] and the Jackson error preserved as the cause.
  */
-class JacksonSqsMessageConverter(
-    private val mapper: JsonMapper = defaultMapper(),
-) : SqsMessageConverter {
+class JacksonSqsMessageConverter(private val mapper: JsonMapper = defaultMapper(),) : SqsMessageConverter {
     override fun toBody(payload: Any): String {
         if (payload is String) return payload
         return try {
@@ -54,10 +52,9 @@ class JacksonSqsMessageConverter(
     }
 
     companion object {
-        fun defaultMapper(): JsonMapper =
-            JsonMapper.builder()
-                .addModule(kotlinModule())
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build()
+        fun defaultMapper(): JsonMapper = JsonMapper.builder()
+            .addModule(kotlinModule())
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build()
     }
 }

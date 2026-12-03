@@ -6,11 +6,8 @@ package io.github.awskotlin.sqs
  * [code] identifies the failure for programmatic handling; [message] and [cause] are for
  * diagnostics. Modeled SDK errors are mapped here with the original cause preserved.
  */
-class SqsClientException(
-    val code: Code,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause) {
+class SqsClientException(val code: Code, message: String, cause: Throwable? = null,) :
+    RuntimeException(message, cause) {
     /** Stable failure codes for [SqsClientException]. */
     enum class Code {
         /** Invalid arguments before an SDK call. */

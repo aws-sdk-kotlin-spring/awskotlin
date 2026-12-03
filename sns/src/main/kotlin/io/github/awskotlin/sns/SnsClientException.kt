@@ -6,11 +6,8 @@ package io.github.awskotlin.sns
  * [code] identifies the failure for programmatic handling; [message] and [cause] are for
  * diagnostics.
  */
-class SnsClientException(
-    val code: Code,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause) {
+class SnsClientException(val code: Code, message: String, cause: Throwable? = null,) :
+    RuntimeException(message, cause) {
     /** Stable failure codes for [SnsClientException]. */
     enum class Code {
         /** Topic name or ARN could not be resolved. */

@@ -38,6 +38,5 @@ import tools.jackson.databind.json.JsonMapper
 class SqsJacksonMessageConverterAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(SqsMessageConverter::class)
-    fun sqsMessageConverter(jsonMapper: JsonMapper): SqsMessageConverter =
-        JacksonSqsMessageConverter(jsonMapper)
+    fun sqsMessageConverter(jsonMapper: JsonMapper): SqsMessageConverter = JacksonSqsMessageConverter(jsonMapper)
 }

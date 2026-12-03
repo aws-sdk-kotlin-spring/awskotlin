@@ -2,6 +2,8 @@ package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
 import aws.sdk.kotlin.services.secretsmanager.getSecretValue
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Secret-scoped Secrets Manager operations. Created via [SecretsManagerTemplate.secret].
@@ -9,7 +11,8 @@ import aws.sdk.kotlin.services.secretsmanager.getSecretValue
  * [string] and [bytes] are direct suspend terminals for reading; optional [versionId] and
  * [versionStage] cover less-common GetSecretValue options. [create], [update] and [delete]
  * are direct suspend terminals that accept an optional trailing configuration lambda for
- * rich options. SDK exceptions propagate unchanged.
+ * rich options. Modeled SDK errors are mapped to [SecretsManagerClientException] with the
+ * original cause preserved.
  */
 class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String) {
     /**
@@ -61,9 +64,23 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
         configure: DeleteSecretSpec.() -> Unit = {}
     ): DeleteSecretResult = DeleteSecretSpec(client, secretId, forceDeleteWithoutRecovery).apply(configure).execute()
 
-    private suspend fun fetch(versionId: String?, versionStage: String?) = client.getSecretValue {
-        secretId = this@SecretOperations.secretId
-        this.versionId = versionId
-        this.versionStage = versionStage
+    private suspend fun fetch(versionId: String?, versionStage: String?) = try {
+        client.getSecretValue {
+            secretId = this@SecretOperations.secretId
+            this.versionId = versionId
+            this.versionStage = versionStage
+        }
+    } catch (e: ResourceNotFoundException) {
+        throw SecretsManagerClientException(
+            SecretsManagerClientException.Code.NOT_FOUND,
+            "Secret not found: $secretId",
+            e
+        )
+    } catch (e: SdkSecretsManagerException) {
+        throw SecretsManagerClientException(
+            SecretsManagerClientException.Code.OPERATION,
+            "Failed to get secret $secretId",
+            e
+        )
     }
 }

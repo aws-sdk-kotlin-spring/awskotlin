@@ -2,16 +2,18 @@ package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.listObjectsV2
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import aws.sdk.kotlin.services.s3.model.Object as S3Object
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
  * Accumulating options for a ListObjectsV2 listing created by [BucketOperations.list].
  *
  * The frequently-used prefix is a direct parameter on [BucketOperations.list]; the
  * less-common options accumulate fluently. [page] executes a single request; [flow] follows
- * continuation tokens automatically. SDK exceptions propagate unchanged.
+ * continuation tokens automatically. Modeled SDK errors are mapped to [S3ClientException].
  */
 class ListObjectsSpec internal constructor(
     private val client: S3Client,
@@ -53,13 +55,27 @@ class ListObjectsSpec internal constructor(
     }
 
     private suspend fun fetch(token: String?): S3Page {
-        val response = client.listObjectsV2 {
-            bucket = this@ListObjectsSpec.bucket
-            this.prefix = this@ListObjectsSpec.prefix
-            this.maxKeys = this@ListObjectsSpec.maxKeys
-            this.delimiter = this@ListObjectsSpec.delimiter
-            this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
-            this.startAfter = this@ListObjectsSpec.startAfter
+        val response = try {
+            client.listObjectsV2 {
+                bucket = this@ListObjectsSpec.bucket
+                this.prefix = this@ListObjectsSpec.prefix
+                this.maxKeys = this@ListObjectsSpec.maxKeys
+                this.delimiter = this@ListObjectsSpec.delimiter
+                this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
+                this.startAfter = this@ListObjectsSpec.startAfter
+            }
+        } catch (e: SdkS3Exception) {
+            when (e) {
+                is NoSuchBucket ->
+                    throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to list objects in bucket $bucket",
+                        e
+                    )
+            }
         }
         return S3Page(
             contents = response.contents.orEmpty(),

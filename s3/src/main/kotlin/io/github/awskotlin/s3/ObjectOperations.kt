@@ -4,6 +4,8 @@ import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.deleteObject
 import aws.sdk.kotlin.services.s3.headObject
 import aws.sdk.kotlin.services.s3.model.GetObjectRequest
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
+import aws.sdk.kotlin.services.s3.model.NoSuchKey
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.presigners.presignGetObject
 import aws.smithy.kotlin.runtime.content.ByteStream
@@ -13,13 +15,15 @@ import java.nio.file.Path
 import kotlin.io.path.readBytes
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
  * Object-scoped S3 operations. Created via [BucketOperations.key].
  *
  * [put] and [copyTo] are direct suspend terminals that accept an optional trailing
  * configuration lambda for rich options. [bytes] and [string] download the object;
- * optional [range] and [versionId] cover the less-common GetObject options.
+ * optional [range] and [versionId] cover the less-common GetObject options. Modeled
+ * SDK errors are mapped to [S3ClientException] with the original cause preserved.
  */
 class ObjectOperations internal constructor(
     private val client: S3Client,
@@ -81,14 +85,32 @@ class ObjectOperations internal constructor(
      * GetObject options. The streaming body is consumed inside the SDK response-transform
      * overload so the underlying HTTP connection is released before this method returns.
      */
-    suspend fun bytes(range: String? = null, versionId: String? = null): ByteArray? = client.getObject(
-        GetObjectRequest {
-            bucket = this@ObjectOperations.bucket
-            key = this@ObjectOperations.key
-            this.range = range
-            this.versionId = versionId
+    suspend fun bytes(range: String? = null, versionId: String? = null): ByteArray? = try {
+        client.getObject(
+            GetObjectRequest {
+                bucket = this@ObjectOperations.bucket
+                key = this@ObjectOperations.key
+                this.range = range
+                this.versionId = versionId
+            }
+        ) { it.body?.toByteArray() }
+    } catch (e: SdkS3Exception) {
+        when (e) {
+            is NoSuchKey, is NoSuchBucket, is NotFound ->
+                throw S3ClientException(
+                    S3ClientException.Code.NOT_FOUND,
+                    "Object not found: s3://$bucket/$key",
+                    e
+                )
+
+            else ->
+                throw S3ClientException(
+                    S3ClientException.Code.OPERATION,
+                    "Failed to get object s3://$bucket/$key",
+                    e
+                )
         }
-    ) { it.body?.toByteArray() }
+    }
 
     /**
      * Downloads the object content decoded as UTF-8 text, or `null` when the response has no body.
@@ -110,9 +132,27 @@ class ObjectOperations internal constructor(
      * `versionId` (populated for versioned buckets).
      */
     suspend fun delete(): DeleteObjectResult {
-        val response = client.deleteObject {
-            bucket = this@ObjectOperations.bucket
-            key = this@ObjectOperations.key
+        val response = try {
+            client.deleteObject {
+                bucket = this@ObjectOperations.bucket
+                key = this@ObjectOperations.key
+            }
+        } catch (e: SdkS3Exception) {
+            when (e) {
+                is NoSuchKey, is NoSuchBucket, is NotFound ->
+                    throw S3ClientException(
+                        S3ClientException.Code.NOT_FOUND,
+                        "Object not found: s3://$bucket/$key",
+                        e
+                    )
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to delete object s3://$bucket/$key",
+                        e
+                    )
+            }
         }
         return DeleteObjectResult(
             deleteMarker = response.deleteMarker == true,
@@ -124,7 +164,7 @@ class ObjectOperations internal constructor(
      * Returns `true` when the object exists.
      *
      * Only [NotFound] (the SDK's modeled HeadObject 404 error) maps to `false`;
-     * every other SDK exception propagates to the caller.
+     * other [SdkS3Exception]s are wrapped as [S3ClientException.Code.OPERATION].
      */
     suspend fun exists(): Boolean = try {
         client.headObject {
@@ -134,6 +174,12 @@ class ObjectOperations internal constructor(
         true
     } catch (e: NotFound) {
         false
+    } catch (e: SdkS3Exception) {
+        throw S3ClientException(
+            S3ClientException.Code.OPERATION,
+            "Failed to check whether object s3://$bucket/$key exists",
+            e
+        )
     }
 
     /**

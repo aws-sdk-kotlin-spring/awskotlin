@@ -185,20 +185,22 @@ class SecretsManagerTemplateTest {
     }
 
     @Test
-    fun `get propagates ResourceNotFoundException unchanged`() = runTest {
+    fun `get wraps ResourceNotFoundException as SecretsManagerClientException NOT_FOUND`() = runTest {
         val failure = ResourceNotFoundException { message = "secret not found" }
         coEvery { client.getSecretValue(any<GetSecretValueRequest>()) } throws failure
 
-        val thrown = shouldThrow<ResourceNotFoundException> { template.secret("missing").string() }
-        thrown shouldBe failure
+        val thrown = shouldThrow<SecretsManagerClientException> { template.secret("missing").string() }
+        thrown.code shouldBe SecretsManagerClientException.Code.NOT_FOUND
+        thrown.cause shouldBe failure
     }
 
     @Test
-    fun `create propagates other SDK exceptions unchanged`() = runTest {
+    fun `create wraps other SDK exceptions as SecretsManagerClientException OPERATION`() = runTest {
         val failure = SecretsManagerException("access denied")
         coEvery { client.createSecret(any<CreateSecretRequest>()) } throws failure
 
-        val thrown = shouldThrow<SecretsManagerException> { template.secret("my-secret").create("v") }
-        thrown shouldBe failure
+        val thrown = shouldThrow<SecretsManagerClientException> { template.secret("my-secret").create("v") }
+        thrown.code shouldBe SecretsManagerClientException.Code.OPERATION
+        thrown.cause shouldBe failure
     }
 }

@@ -1,12 +1,15 @@
 import com.adarshr.gradle.testlogger.TestLoggerExtension
 import com.adarshr.gradle.testlogger.theme.ThemeType
+import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
 import org.gradle.api.logging.LogLevel
 import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.tasks.bundling.Jar
+import org.gradle.api.tasks.testing.Test
 import org.gradle.plugins.signing.SigningExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jmailen.gradle.kotlinter.KotlinterExtension
 
 plugins {
@@ -14,13 +17,31 @@ plugins {
     alias(libs.plugins.dependencyManagement) apply false
     alias(libs.plugins.kotlinJvm) apply false
     alias(libs.plugins.kotlinPluginSpring) apply false
+    alias(libs.plugins.kotlinPluginSerialization) apply false
     alias(libs.plugins.kotlinter) apply false
     alias(libs.plugins.testLogger) apply false
 }
 
 subprojects {
-    // Shared kotlinter + ktlint classpath pin for every Kotlin JVM module.
+    group = "io.github.awskotlin"
+    repositories { mavenCentral() }
+
+    // Shared Kotlin JVM defaults: Spring BOM, toolchain, tests, kotlinter.
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        apply(plugin = "io.spring.dependency-management")
+
+        extensions.configure<DependencyManagementExtension>("dependencyManagement") {
+            imports {
+                mavenBom("org.springframework.boot:spring-boot-dependencies:${libs.versions.springboot.get()}")
+            }
+        }
+
+        extensions.configure<KotlinJvmProjectExtension>("kotlin") {
+            jvmToolchain(libs.versions.java.get().toInt())
+        }
+
+        tasks.withType<Test>().configureEach { useJUnitPlatform() }
+
         apply(plugin = "org.jmailen.kotlinter")
 
         extensions.configure<KotlinterExtension>("kotlinter") {

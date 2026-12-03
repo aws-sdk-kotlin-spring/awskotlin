@@ -44,18 +44,22 @@ class PutObjectSpec internal constructor(
                 this.metadata = this@PutObjectSpec.metadata
                 this.storageClass = this@PutObjectSpec.storageClass
             }
-        } catch (e: NoSuchBucket) {
-            throw S3ClientException(
-                S3ClientException.Code.NOT_FOUND,
-                "Bucket or object not found: s3://$bucket/$key",
-                e
-            )
         } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to put object s3://$bucket/$key",
-                e
-            )
+            when (e) {
+                is NoSuchBucket ->
+                    throw S3ClientException(
+                        S3ClientException.Code.NOT_FOUND,
+                        "Bucket or object not found: s3://$bucket/$key",
+                        e
+                    )
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to put object s3://$bucket/$key",
+                        e
+                    )
+            }
         }
         return PutObjectResult(
             eTag = response.eTag,

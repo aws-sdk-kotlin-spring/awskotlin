@@ -64,14 +64,18 @@ class ListObjectsSpec internal constructor(
                 this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
                 this.startAfter = this@ListObjectsSpec.startAfter
             }
-        } catch (e: NoSuchBucket) {
-            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
         } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to list objects in bucket $bucket",
-                e
-            )
+            when (e) {
+                is NoSuchBucket ->
+                    throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to list objects in bucket $bucket",
+                        e
+                    )
+            }
         }
         return S3Page(
             contents = response.contents.orEmpty(),

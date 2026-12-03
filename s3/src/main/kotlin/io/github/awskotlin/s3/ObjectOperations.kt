@@ -94,18 +94,22 @@ class ObjectOperations internal constructor(
                 this.versionId = versionId
             }
         ) { it.body?.toByteArray() }
-    } catch (e: NoSuchKey) {
-        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
-    } catch (e: NoSuchBucket) {
-        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
-    } catch (e: NotFound) {
-        throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
     } catch (e: SdkS3Exception) {
-        throw S3ClientException(
-            S3ClientException.Code.OPERATION,
-            "Failed to get object s3://$bucket/$key",
-            e
-        )
+        when (e) {
+            is NoSuchKey, is NoSuchBucket, is NotFound ->
+                throw S3ClientException(
+                    S3ClientException.Code.NOT_FOUND,
+                    "Object not found: s3://$bucket/$key",
+                    e
+                )
+
+            else ->
+                throw S3ClientException(
+                    S3ClientException.Code.OPERATION,
+                    "Failed to get object s3://$bucket/$key",
+                    e
+                )
+        }
     }
 
     /**
@@ -133,18 +137,22 @@ class ObjectOperations internal constructor(
                 bucket = this@ObjectOperations.bucket
                 key = this@ObjectOperations.key
             }
-        } catch (e: NoSuchKey) {
-            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
-        } catch (e: NoSuchBucket) {
-            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
-        } catch (e: NotFound) {
-            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Object not found: s3://$bucket/$key", e)
         } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to delete object s3://$bucket/$key",
-                e
-            )
+            when (e) {
+                is NoSuchKey, is NoSuchBucket, is NotFound ->
+                    throw S3ClientException(
+                        S3ClientException.Code.NOT_FOUND,
+                        "Object not found: s3://$bucket/$key",
+                        e
+                    )
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to delete object s3://$bucket/$key",
+                        e
+                    )
+            }
         }
         return DeleteObjectResult(
             deleteMarker = response.deleteMarker == true,

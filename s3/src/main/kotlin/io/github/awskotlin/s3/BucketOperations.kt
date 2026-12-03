@@ -84,14 +84,18 @@ class BucketOperations internal constructor(private val client: S3Client, privat
                     objects = keys.map { key -> ObjectIdentifier { this.key = key } }
                 }
             }
-        } catch (e: NoSuchBucket) {
-            throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
         } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to delete objects in bucket $bucket",
-                e
-            )
+            when (e) {
+                is NoSuchBucket ->
+                    throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to delete objects in bucket $bucket",
+                        e
+                    )
+            }
         }
         return DeleteObjectsResult(
             deleted = response.deleted.orEmpty().map {

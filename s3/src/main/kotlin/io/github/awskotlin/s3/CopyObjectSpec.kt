@@ -46,30 +46,22 @@ class CopyObjectSpec internal constructor(
                 this.storageClass = this@CopyObjectSpec.storageClass
                 this.metadata = this@CopyObjectSpec.metadata
             }
-        } catch (e: NoSuchKey) {
-            throw S3ClientException(
-                S3ClientException.Code.NOT_FOUND,
-                "Object not found: s3://$bucket/$sourceKey",
-                e
-            )
-        } catch (e: NoSuchBucket) {
-            throw S3ClientException(
-                S3ClientException.Code.NOT_FOUND,
-                "Object not found: s3://$bucket/$sourceKey",
-                e
-            )
-        } catch (e: NotFound) {
-            throw S3ClientException(
-                S3ClientException.Code.NOT_FOUND,
-                "Object not found: s3://$bucket/$sourceKey",
-                e
-            )
         } catch (e: SdkS3Exception) {
-            throw S3ClientException(
-                S3ClientException.Code.OPERATION,
-                "Failed to copy s3://$bucket/$sourceKey to s3://$bucket/$destinationKey",
-                e
-            )
+            when (e) {
+                is NoSuchKey, is NoSuchBucket, is NotFound ->
+                    throw S3ClientException(
+                        S3ClientException.Code.NOT_FOUND,
+                        "Object not found: s3://$bucket/$sourceKey",
+                        e
+                    )
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to copy s3://$bucket/$sourceKey to s3://$bucket/$destinationKey",
+                        e
+                    )
+            }
         }
         return CopyObjectResult(
             lastModified = response.copyObjectResult?.lastModified?.toJvmInstant(),

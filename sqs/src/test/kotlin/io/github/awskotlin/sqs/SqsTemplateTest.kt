@@ -10,6 +10,8 @@ import aws.sdk.kotlin.services.sqs.model.DeleteMessageBatchRequest
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageBatchResponse
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageRequest
 import aws.sdk.kotlin.services.sqs.model.DeleteMessageResponse
+import aws.sdk.kotlin.services.sqs.model.DeleteQueueRequest
+import aws.sdk.kotlin.services.sqs.model.DeleteQueueResponse
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlRequest
 import aws.sdk.kotlin.services.sqs.model.GetQueueUrlResponse
 import aws.sdk.kotlin.services.sqs.model.Message
@@ -615,6 +617,39 @@ class SqsTemplateTest {
         coEvery { client.createQueue(any<CreateQueueRequest>()) } throws failure
 
         val thrown = shouldThrow<SqsClientException> { template.createQueue(queueName) }
+        thrown.code shouldBe SqsClientException.Code.OPERATION
+        thrown.cause shouldBe failure
+    }
+
+    @Test
+    fun `deleteQueue builds DeleteQueueRequest with the resolved queue URL`() = runTest {
+        stubQueueUrl()
+        val request = slot<DeleteQueueRequest>()
+        coEvery { client.deleteQueue(capture(request)) } returns DeleteQueueResponse { }
+
+        template.deleteQueue(queueName)
+
+        request.captured.queueUrl shouldBe queueUrl
+    }
+
+    @Test
+    fun `deleteQueue maps QueueDoesNotExist as NOT_FOUND`() = runTest {
+        stubQueueUrl()
+        val failure = QueueDoesNotExist { message = "gone" }
+        coEvery { client.deleteQueue(any<DeleteQueueRequest>()) } throws failure
+
+        val thrown = shouldThrow<SqsClientException> { template.deleteQueue(queueName) }
+        thrown.code shouldBe SqsClientException.Code.NOT_FOUND
+        thrown.cause shouldBe failure
+    }
+
+    @Test
+    fun `deleteQueue wraps other SDK exceptions as OPERATION`() = runTest {
+        stubQueueUrl()
+        val failure = SdkSqsException("delete denied")
+        coEvery { client.deleteQueue(any<DeleteQueueRequest>()) } throws failure
+
+        val thrown = shouldThrow<SqsClientException> { template.deleteQueue(queueName) }
         thrown.code shouldBe SqsClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }

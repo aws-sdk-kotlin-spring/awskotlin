@@ -54,6 +54,18 @@ class SqsQueueResolverTest {
     }
 
     @Test
+    fun `invalidate drops a cached name so the next resolve re-queries`() = runTest {
+        val url = queueUrl
+        coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } returns GetQueueUrlResponse { queueUrl = url }
+
+        resolver.resolve("orders") shouldBe queueUrl
+        resolver.invalidate("orders")
+        resolver.resolve("orders") shouldBe queueUrl
+
+        coVerify(exactly = 2) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
+    }
+
+    @Test
     fun `QueueDoesNotExist maps to SqsClientException NOT_FOUND with cause`() = runTest {
         val failure = QueueDoesNotExist { message = "queue does not exist" }
         coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } throws failure

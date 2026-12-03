@@ -40,4 +40,13 @@ class SqsQueueResolver(private val client: SqsClient) {
             }
         }
     }
+
+    /**
+     * Drops any cached URL for [queueNameOrUrl] so the next [resolve] re-queries SQS.
+     * Used after [SqsTemplate.deleteQueue] and when delete observes a modeled not-found.
+     */
+    suspend fun invalidate(queueNameOrUrl: String) {
+        if (queueNameOrUrl.startsWith("https://") || queueNameOrUrl.startsWith("http://")) return
+        mutex.withLock { cache.remove(queueNameOrUrl) }
+    }
 }

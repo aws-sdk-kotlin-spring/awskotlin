@@ -15,7 +15,8 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  * Queue-scoped SQS operations for runtime send / receive / ack. Created via
  * [SqsTemplate.queue].
  *
- * Queue create / exists live on [SqsTemplate.createQueue] and [SqsTemplate.queueExists].
+ * Queue create / exists / delete live on [SqsTemplate.createQueue],
+ * [SqsTemplate.queueExists], and [SqsTemplate.deleteQueue].
  * The selector (name or URL, including FIFO `.fifo`) is
  * resolved lazily. For FIFO sends use [SendSpec.messageGroupId] /
  * [SendSpec.messageDeduplicationId].

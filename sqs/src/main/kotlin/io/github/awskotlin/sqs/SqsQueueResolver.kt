@@ -9,10 +9,9 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Resolves a queue name or URL to a queue URL, caching successful name lookups.
  *
- * URLs (`https://` or `http://`) pass through unchanged. Names are resolved with
- * `getQueueUrl`; the cache is guarded by a [Mutex] so concurrent coroutines never
- * trigger duplicate lookups for the same name. FIFO queues (`.fifo` suffix) are
- * rejected with [SqsClientException] ([SqsClientException.Code.VALIDATION]) before any SDK call.
+ * URLs (`https://` or `http://`) pass through unchanged. Names (including FIFO names
+ * ending in `.fifo`) are resolved with `getQueueUrl`; the cache is guarded by a
+ * [Mutex] so concurrent coroutines never trigger duplicate lookups for the same name.
  */
 class SqsQueueResolver(private val client: SqsClient) {
     private val mutex = Mutex()
@@ -20,12 +19,6 @@ class SqsQueueResolver(private val client: SqsClient) {
 
     /** Returns the queue URL for [queueNameOrUrl]. */
     suspend fun resolve(queueNameOrUrl: String): String {
-        if (queueNameOrUrl.endsWith(".fifo")) {
-            throw SqsClientException(
-                SqsClientException.Code.VALIDATION,
-                "FIFO queues are not supported: $queueNameOrUrl"
-            )
-        }
         if (queueNameOrUrl.startsWith("https://") || queueNameOrUrl.startsWith("http://")) {
             return queueNameOrUrl
         }

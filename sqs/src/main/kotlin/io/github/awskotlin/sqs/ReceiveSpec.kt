@@ -15,7 +15,7 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  * are chained methods; the terminals [single], [singleOrNull], [list] and [flow]
  * perform the request.
  *
- * Standard queues only; no implicit queue creation.
+ * No implicit queue creation. Works with standard and FIFO queues.
  *
  * [timeout] is clamped to 0..20 seconds for long polling; negative values throw
  * [SqsClientException] with [SqsClientException.Code.VALIDATION].

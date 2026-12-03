@@ -104,10 +104,28 @@ class SnsAutoConfigurationTest {
             context.getBeanNamesForType(SnsTemplate::class.java).size shouldBe 1
         }
     }
+
+    @Test
+    fun `SnsClientCustomizer is applied to the auto-configured client`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "awskotlin.access-key-id=test-access-key",
+            "awskotlin.secret-access-key=test-secret-key"
+        ).withUserConfiguration(SnsClientCustomizerConfiguration::class.java).run { context ->
+            context.getBean(SnsClient::class.java).config.applicationId shouldBe "sns-customizer-test"
+        }
+    }
 }
 
 @Configuration(proxyBeanMethods = false)
 class UserSnsClientConfiguration {
     @Bean
     fun userSnsClient(): SnsClient = mockk(relaxed = true)
+}
+
+@Configuration(proxyBeanMethods = false)
+class SnsClientCustomizerConfiguration {
+    @Bean
+    fun snsClientCustomizer(): SnsClientCustomizer =
+        SnsClientCustomizer { builder -> builder.applicationId = "sns-customizer-test" }
 }

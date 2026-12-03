@@ -6,6 +6,7 @@ import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
 import io.github.awskotlin.secretsmanager.SecretsManagerTemplate
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -18,7 +19,8 @@ import org.springframework.context.annotation.Bean
  *
  * Disabled by either `awskotlin.enabled=false` or `awskotlin.secrets-manager.enabled=false`
  * (both checked by the single property condition below). User-provided
- * [SecretsManagerClient]/[SecretsManagerTemplate] beans always win.
+ * [SecretsManagerClient]/[SecretsManagerTemplate] beans always win. Optional
+ * [SecretsManagerClientCustomizer] beans refine the auto-configured client without replacing it.
  */
 @AutoConfiguration(after = [AwsKotlinAutoConfiguration::class])
 @ConditionalOnClass(SecretsManagerClient::class)
@@ -35,13 +37,15 @@ class SecretsManagerAutoConfiguration {
     fun secretsManagerClient(
         properties: AwsKotlinProperties,
         secretsManagerProperties: SecretsManagerProperties,
-        credentialsProvider: CredentialsProvider
+        credentialsProvider: CredentialsProvider,
+        customizers: ObjectProvider<SecretsManagerClientCustomizer>
     ): SecretsManagerClient {
         val endpoint = secretsManagerProperties.endpoint ?: properties.endpoint
         return SecretsManagerClient {
             region = secretsManagerProperties.region ?: properties.region
             this.credentialsProvider = credentialsProvider
             endpoint?.let { endpointUrl = Url.parse(it) }
+            customizers.orderedStream().forEach { it.customize(this) }
         }
     }
 

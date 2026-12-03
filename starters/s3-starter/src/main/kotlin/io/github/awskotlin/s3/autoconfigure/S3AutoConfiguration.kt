@@ -6,6 +6,7 @@ import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
 import io.github.awskotlin.s3.S3Template
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -18,7 +19,8 @@ import org.springframework.context.annotation.Bean
  *
  * Disabled by either `awskotlin.enabled=false` or `awskotlin.s3.enabled=false`
  * (both checked by the single property condition below). User-provided
- * [S3Client]/[S3Template] beans always win.
+ * [S3Client]/[S3Template] beans always win. Optional [S3ClientCustomizer] beans
+ * refine the auto-configured client without replacing it.
  */
 @AutoConfiguration(after = [AwsKotlinAutoConfiguration::class])
 @ConditionalOnClass(S3Client::class)
@@ -35,7 +37,8 @@ class S3AutoConfiguration {
     fun s3Client(
         properties: AwsKotlinProperties,
         s3Properties: S3Properties,
-        credentialsProvider: CredentialsProvider
+        credentialsProvider: CredentialsProvider,
+        customizers: ObjectProvider<S3ClientCustomizer>
     ): S3Client {
         val endpoint = s3Properties.endpoint ?: properties.endpoint
         return S3Client {
@@ -45,6 +48,7 @@ class S3AutoConfiguration {
             // Path-style addressing is the sensible default for endpoint overrides
             // (LocalStack, MinIO, ...) unless explicitly configured otherwise.
             forcePathStyle = s3Properties.pathStyleAccessEnabled ?: (endpoint != null)
+            customizers.orderedStream().forEach { it.customize(this) }
         }
     }
 

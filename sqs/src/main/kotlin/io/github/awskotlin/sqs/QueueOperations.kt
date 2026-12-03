@@ -14,9 +14,11 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 /**
  * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
  *
- * Standard queues only. The selector (queue name or URL) is resolved lazily on the
- * first terminal that needs a URL. Create this queue with [create] (idempotent when
- * the queue already exists with identical attributes).
+ * The selector (queue name or URL, including FIFO `.fifo` names) is resolved lazily
+ * on the first terminal that needs a URL. Create this queue with [create] (idempotent
+ * when the queue already exists with identical attributes). For FIFO queues, set
+ * `FifoQueue` (and related) attributes on create and use [SendSpec.messageGroupId] /
+ * [SendSpec.messageDeduplicationId] when sending.
  *
  * [create] and [send] are direct suspend terminals that accept an optional trailing
  * configuration lambda for rich options. [receive] returns a [ReceiveSpec]

@@ -80,9 +80,9 @@ class S3TemplateLocalStackTest {
 
     @Test
     fun `put get delete list exists round trip`() = runBlocking<Unit> {
-        val bucket = template.bucket(bucketName)
-        bucket.exists() shouldBe true
+        template.admin().bucket(bucketName).exists() shouldBe true
 
+        val bucket = template.bucket(bucketName)
         val key = "docs/greeting.txt"
         val bytes = "hello localstack".encodeToByteArray()
         bucket.key(key).put(bytes, "text/plain")
@@ -100,7 +100,8 @@ class S3TemplateLocalStackTest {
 
     @Test
     fun `exists returns false for a missing bucket`() = runBlocking<Unit> {
-        template.bucket("awskotlin-missing-${UUID.randomUUID().toString().substring(0, 8)}").exists() shouldBe false
+        template.admin().bucket("awskotlin-missing-${UUID.randomUUID().toString().substring(0, 8)}").exists() shouldBe
+            false
     }
 
     @Test

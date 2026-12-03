@@ -6,26 +6,28 @@ import aws.sdk.kotlin.services.sns.unsubscribe
 /**
  * Entry point for fluent SNS operations backed by the AWS SDK for Kotlin [SnsClient].
  *
- * Obtain topic-scoped operations with [topic]; the selector accepts a topic name or ARN
- * and is resolved lazily on the first terminal. Create and exists follow the same
- * resource pattern as SQS queues and S3 buckets via [TopicOperations.create] /
- * [TopicOperations.exists]. [createTopic] is a convenience that delegates to
- * `topic(name).create`.
+ * Runtime publish / subscribe: [topic].
+ * Administrative create / exists / delete topic: [admin].
+ *
+ * [createTopic] is a thin convenience for initializers (for example SNS→SQS fan-out) that
+ * delegates to [SnsAdmin] / [TopicAdminOperations.create].
  */
 class SnsTemplate(
     private val client: SnsClient,
     private val topicResolver: SnsTopicResolver = SnsTopicResolver(client)
 ) {
-    /** Returns operations scoped to the topic identified by [topicNameOrArn]. No request is made. */
+    /** Returns runtime operations scoped to [topicNameOrArn]. No request is made. */
     fun topic(topicNameOrArn: String): TopicOperations = TopicOperations(client, topicResolver, topicNameOrArn)
 
+    /** Returns administrative topic operations (create / exists / delete). */
+    fun admin(): SnsAdmin = SnsAdmin(client, topicResolver)
+
     /**
-     * Creates a topic named [name]; options are set by calling the option methods in the
-     * optional trailing [configure] lambda ([CreateTopicSpec] receiver). Equivalent to
-     * `topic(name).create(configure)`. Creation is idempotent.
+     * Creates a topic named [name]. Equivalent to `admin().topic(name).create(configure)`.
+     * Prefer [admin] in application code; this remains for starter initializers.
      */
     suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String =
-        topic(name).create(configure)
+        admin().topic(name).create(configure)
 
     /** Cancels the subscription identified by [subscriptionArn]. */
     suspend fun unsubscribe(subscriptionArn: String) {

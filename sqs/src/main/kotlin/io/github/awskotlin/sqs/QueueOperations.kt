@@ -12,19 +12,13 @@ import kotlin.time.Duration
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**
- * Queue-scoped SQS operations. Created via [SqsTemplate.queue].
+ * Queue-scoped SQS operations for runtime send / receive / ack. Created via
+ * [SqsTemplate.queue].
  *
- * The selector (queue name or URL, including FIFO `.fifo` names) is resolved lazily
- * on the first terminal that needs a URL. Create this queue with [create] (idempotent
- * when the queue already exists with identical attributes). For FIFO queues, set
- * `FifoQueue` (and related) attributes on create and use [SendSpec.messageGroupId] /
- * [SendSpec.messageDeduplicationId] when sending.
- *
- * [create] and [send] are direct suspend terminals that accept an optional trailing
- * configuration lambda for rich options. [receive] returns a [ReceiveSpec]
- * configured by chained methods; its terminals [ReceiveSpec.single],
- * [ReceiveSpec.singleOrNull], [ReceiveSpec.list] and [ReceiveSpec.flow] perform the
- * request. [url], [exists], [acknowledge] and [reject] execute directly.
+ * Queue create / exists live on [SqsTemplate.admin] → [SqsAdmin.queue]
+ * ([QueueAdminOperations]). The selector (name or URL, including FIFO `.fifo`) is
+ * resolved lazily. For FIFO sends use [SendSpec.messageGroupId] /
+ * [SendSpec.messageDeduplicationId].
  *
  * Modeled SDK errors are mapped to [SqsClientException] with the original cause
  * preserved: `QueueDoesNotExist` becomes [SqsClientException.Code.NOT_FOUND];
@@ -37,19 +31,6 @@ class QueueOperations internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String
 ) {
-    /**
-     * Creates this queue; options are set by calling the option methods in the
-     * optional trailing [configure] lambda ([CreateQueueSpec] receiver). A direct
-     * suspend terminal that returns the create result with the queue URL. Creation
-     * is idempotent when the queue already exists with identical attributes.
-     *
-     * Same resource pattern as [io.github.awskotlin.s3.BucketOperations.create] and
-     * [io.github.awskotlin.sns.TopicOperations.create]: scoped `create { }` plus
-     * [exists]. The selector passed to [SqsTemplate.queue] is used as the queue name.
-     */
-    suspend fun create(configure: CreateQueueSpec.() -> Unit = {}): CreateQueueResult =
-        CreateQueueSpec(client, queueNameOrUrl).apply(configure).execute()
-
     /**
      * Sends [payload]; the commonly-used [delay] is a direct parameter (0..900 seconds;
      * invalid values throw [SqsClientException] with [SqsClientException.Code.VALIDATION]),
@@ -71,20 +52,6 @@ class QueueOperations internal constructor(
 
     /** Returns the resolved queue URL for the selector. */
     suspend fun url(): String = queueResolver.resolve(queueNameOrUrl)
-
-    /**
-     * Returns `true` when the queue exists.
-     *
-     * [SqsClientException.Code.NOT_FOUND] maps to `false`; every other
-     * [SqsClientException] propagates. Same contract as S3 bucket / SNS topic
-     * [exists][io.github.awskotlin.s3.BucketOperations.exists].
-     */
-    suspend fun exists(): Boolean = try {
-        queueResolver.resolve(queueNameOrUrl)
-        true
-    } catch (e: SqsClientException) {
-        if (e.code == SqsClientException.Code.NOT_FOUND) false else throw e
-    }
 
     /** Deletes the message from the queue using its receipt handle. */
     suspend fun acknowledge(message: SqsMessage<*>) {

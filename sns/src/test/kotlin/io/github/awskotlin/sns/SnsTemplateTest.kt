@@ -190,7 +190,7 @@ class SnsTemplateTest {
         val request = slot<DeleteTopicRequest>()
         coEvery { client.deleteTopic(capture(request)) } returns DeleteTopicResponse { }
 
-        template.topic(topicArn).delete()
+        template.admin().topic(topicArn).delete()
 
         request.captured.topicArn shouldBe topicArn
     }
@@ -232,14 +232,14 @@ class SnsTemplateTest {
         coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } returns
             GetTopicAttributesResponse { }
 
-        template.topic(topicArn).exists() shouldBe true
+        template.admin().topic(topicArn).exists() shouldBe true
     }
 
     @Test
     fun `exists returns false when topic name cannot be resolved`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
 
-        template.topic("missing").exists() shouldBe false
+        template.admin().topic("missing").exists() shouldBe false
         coVerify(exactly = 0) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
     }
 
@@ -248,7 +248,7 @@ class SnsTemplateTest {
         coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws
             NotFoundException { message = "gone" }
 
-        template.topic(topicArn).exists() shouldBe false
+        template.admin().topic(topicArn).exists() shouldBe false
     }
 
     @Test
@@ -256,7 +256,7 @@ class SnsTemplateTest {
         val failure = SdkSnsException("access denied")
         coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws failure
 
-        val thrown = shouldThrow<SnsClientException> { template.topic(topicArn).exists() }
+        val thrown = shouldThrow<SnsClientException> { template.admin().topic(topicArn).exists() }
         thrown.code shouldBe SnsClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }
@@ -275,8 +275,8 @@ class SnsTemplateTest {
             GetTopicAttributesResponse { }
         }
 
-        template.topic("my-topic").exists() shouldBe false
-        template.topic("my-topic").exists() shouldBe true
+        template.admin().topic("my-topic").exists() shouldBe false
+        template.admin().topic("my-topic").exists() shouldBe true
 
         coVerify(exactly = 2) { client.listTopics(any<ListTopicsRequest>()) }
         coVerify(exactly = 2) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
@@ -288,14 +288,14 @@ class SnsTemplateTest {
         val arn = topicArn
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
 
-        template.topic("my-topic").create() shouldBe arn
+        template.admin().topic("my-topic").create() shouldBe arn
 
         request.captured.name shouldBe "my-topic"
         request.captured.attributes.shouldBeNull()
     }
 
     @Test
-    fun `createTopic delegates to topic create`() = runTest {
+    fun `createTopic delegates to admin topic create`() = runTest {
         val request = slot<CreateTopicRequest>()
         val arn = topicArn
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
@@ -311,7 +311,7 @@ class SnsTemplateTest {
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
         val fifoAttributes = mapOf("FifoTopic" to "true")
 
-        template.topic("my-topic.fifo").create { attributes(fifoAttributes) }
+        template.admin().topic("my-topic.fifo").create { attributes(fifoAttributes) }
 
         request.captured.attributes shouldBe fifoAttributes
     }
@@ -320,7 +320,7 @@ class SnsTemplateTest {
     fun `create without a topicArn in the response throws SnsClientException RESPONSE`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        val thrown = shouldThrow<SnsClientException> { template.topic("my-topic").create() }
+        val thrown = shouldThrow<SnsClientException> { template.admin().topic("my-topic").create() }
         thrown.code shouldBe SnsClientException.Code.RESPONSE
     }
 
@@ -329,7 +329,7 @@ class SnsTemplateTest {
         val failure = SdkSnsException("access denied")
         coEvery { client.createTopic(any<CreateTopicRequest>()) } throws failure
 
-        val thrown = shouldThrow<SnsClientException> { template.topic("my-topic").create() }
+        val thrown = shouldThrow<SnsClientException> { template.admin().topic("my-topic").create() }
         thrown.code shouldBe SnsClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }

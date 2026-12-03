@@ -34,7 +34,14 @@ interface TopicOperations {
         configure: SubscribeSpec.() -> Unit = {}
     ): String
 
-    /** Returns true when the topic exists and is reachable; false when it cannot be resolved. */
+    /**
+     * Returns `true` when the topic exists and is accessible.
+     *
+     * Unresolvable topic names ([SnsClientException.Code.NOT_FOUND]) and the SDK's modeled
+     * [NotFoundException] from `GetTopicAttributes` map to `false`; every other exception
+     * propagates to the caller. A `NotFoundException` also invalidates any cached name→ARN
+     * entry for this selector.
+     */
     suspend fun exists(): Boolean
 
     /** Deletes the topic. */
@@ -68,6 +75,7 @@ class DefaultTopicOperations internal constructor(
     } catch (e: SnsClientException) {
         if (e.code == SnsClientException.Code.NOT_FOUND) false else throw e
     } catch (_: NotFoundException) {
+        topicResolver.invalidate(topicNameOrArn)
         false
     }
 

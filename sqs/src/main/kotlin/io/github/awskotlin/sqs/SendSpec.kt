@@ -19,7 +19,7 @@ class SendSpec internal constructor(
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
     private val payload: Any,
-    private val delay: Duration?,
+    private val delay: Duration?
 ) {
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
     private var messageGroupId: String? = null
@@ -46,7 +46,7 @@ class SendSpec internal constructor(
         if (delaySeconds != null && delaySeconds !in 0..MAX_DELAY_SECONDS) {
             throw SqsClientException(
                 SqsClientException.Code.VALIDATION,
-                "delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay",
+                "delay must be between 0 and $MAX_DELAY_SECONDS seconds, got $delay"
             )
         }
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
@@ -66,12 +66,12 @@ class SendSpec internal constructor(
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to send message on $queueNameOrUrl",
-                e,
+                e
             )
         }
         return SendResult(
             messageId = response.messageId,
-            sequenceNumber = response.sequenceNumber,
+            sequenceNumber = response.sequenceNumber
         )
     }
 }

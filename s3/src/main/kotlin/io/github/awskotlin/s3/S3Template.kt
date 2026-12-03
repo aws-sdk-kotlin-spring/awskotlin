@@ -8,7 +8,7 @@ import aws.sdk.kotlin.services.s3.S3Client
  * Obtain bucket-scoped operations with [bucket], then object-scoped operations
  * with [BucketOperations.key].
  */
-class S3Template(private val client: S3Client,) {
+class S3Template(private val client: S3Client) {
     /** Returns operations scoped to [bucket]. No request is made. */
     fun bucket(bucket: String): BucketOperations = BucketOperations(client, bucket)
 }

@@ -16,7 +16,7 @@ import org.springframework.beans.factory.InitializingBean
 class SnsSqsFanOutInitializer(
     private val sns: SnsTemplate,
     private val sqsClient: SqsClient,
-    private val fanOuts: List<SnsSqsFanOut>,
+    private val fanOuts: List<SnsSqsFanOut>
 ) : InitializingBean {
     private val log = LogFactory.getLog(SnsSqsFanOutInitializer::class.java)
 

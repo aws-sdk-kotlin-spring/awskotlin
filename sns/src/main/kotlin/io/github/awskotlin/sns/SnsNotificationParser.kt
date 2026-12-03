@@ -34,13 +34,13 @@ object SnsNotificationParser {
                 throw SnsClientException(
                     SnsClientException.Code.PARSE,
                     "SNS notification envelope is not valid JSON",
-                    e,
+                    e
                 )
             }
         if (root !is JsonObject) {
             throw SnsClientException(
                 SnsClientException.Code.PARSE,
-                "SNS notification envelope must be a JSON object",
+                "SNS notification envelope must be a JSON object"
             )
         }
         val rawType = requiredText(root, "Type")
@@ -48,7 +48,7 @@ object SnsNotificationParser {
             SnsNotificationType.entries.firstOrNull { it.name == rawType }
                 ?: throw SnsClientException(
                     SnsClientException.Code.PARSE,
-                    "Unknown SNS notification Type '$rawType'",
+                    "Unknown SNS notification Type '$rawType'"
                 )
         return SnsNotification(
             type = type,
@@ -70,7 +70,7 @@ object SnsNotificationParser {
         if (element !is JsonPrimitive || !element.isString) {
             throw SnsClientException(
                 SnsClientException.Code.PARSE,
-                "SNS notification envelope is missing required string field '$field'",
+                "SNS notification envelope is missing required string field '$field'"
             )
         }
         return element.content

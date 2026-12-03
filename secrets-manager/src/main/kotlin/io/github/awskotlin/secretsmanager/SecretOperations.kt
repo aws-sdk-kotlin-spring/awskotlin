@@ -11,7 +11,7 @@ import aws.sdk.kotlin.services.secretsmanager.getSecretValue
  * are direct suspend terminals that accept an optional trailing configuration lambda for
  * rich options. SDK exceptions propagate unchanged.
  */
-class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String,) {
+class SecretOperations internal constructor(private val client: SecretsManagerClient, private val secretId: String) {
     /**
      * Retrieves the secret as a string; `null` for binary secrets or an absent value.
      * Optional [versionId] and [versionStage] select a specific version.
@@ -35,7 +35,7 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
     suspend fun create(
         secretValue: String,
         description: String? = null,
-        configure: CreateSecretSpec.() -> Unit = {},
+        configure: CreateSecretSpec.() -> Unit = {}
     ): CreateSecretResult = CreateSecretSpec(client, secretId, secretValue, description).apply(configure).execute()
 
     /**
@@ -47,7 +47,7 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
     suspend fun update(
         secretValue: String,
         description: String? = null,
-        configure: UpdateSecretSpec.() -> Unit = {},
+        configure: UpdateSecretSpec.() -> Unit = {}
     ): UpdateSecretResult = UpdateSecretSpec(client, secretId, secretValue, description).apply(configure).execute()
 
     /**
@@ -58,7 +58,7 @@ class SecretOperations internal constructor(private val client: SecretsManagerCl
      */
     suspend fun delete(
         forceDeleteWithoutRecovery: Boolean = false,
-        configure: DeleteSecretSpec.() -> Unit = {},
+        configure: DeleteSecretSpec.() -> Unit = {}
     ): DeleteSecretResult = DeleteSecretSpec(client, secretId, forceDeleteWithoutRecovery).apply(configure).execute()
 
     private suspend fun fetch(versionId: String?, versionStage: String?) = client.getSecretValue {

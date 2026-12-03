@@ -12,10 +12,11 @@ indent_size = 2
 
 [*.{kt,kts}]
 ktlint_code_style = intellij_idea #klint_official
+# Forbid trailing commas (enabled rules + allow=false so formatKotlin removes them).
 ij_kotlin_allow_trailing_comma_on_call_site = false
-ktlint_standard_trailing-comma-on-call-site = disabled
+ktlint_standard_trailing-comma-on-call-site = enabled
 ij_kotlin_allow_trailing_comma = false
-ktlint_standard_trailing-comma-on-declaration-site = disabled
+ktlint_standard_trailing-comma-on-declaration-site = enabled
 ktlint_standard_no-semi = disabled
 ij_kotlin_packages_to_use_import_on_demand = unset
 ktlint_standard_discouraged-comment-location = disabled

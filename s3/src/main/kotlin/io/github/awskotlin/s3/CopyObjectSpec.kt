@@ -17,7 +17,7 @@ class CopyObjectSpec internal constructor(
     private val client: S3Client,
     private val bucket: String,
     private val sourceKey: String,
-    private val destinationKey: String,
+    private val destinationKey: String
 ) {
     private var storageClass: StorageClass? = null
     private var metadata: Map<String, String>? = null
@@ -44,7 +44,7 @@ class CopyObjectSpec internal constructor(
         return CopyObjectResult(
             lastModified = response.copyObjectResult?.lastModified?.toJvmInstant(),
             eTag = response.copyObjectResult?.eTag,
-            versionId = response.versionId,
+            versionId = response.versionId
         )
     }
 }

@@ -86,7 +86,7 @@ class SnsSqsFanOutTest {
         initializeSnsSqsFanOut(
             sns,
             sqsClient,
-            SnsSqsFanOut("notifications", "notifications", rawMessageDelivery = true),
+            SnsSqsFanOut("notifications", "notifications", rawMessageDelivery = true)
         )
 
         capturedRawMessageDelivery() shouldBe true

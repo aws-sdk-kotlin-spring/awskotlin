@@ -16,7 +16,7 @@ class PutObjectSpec internal constructor(
     private val bucket: String,
     private val key: String,
     private val body: ByteStream,
-    private val contentType: String?,
+    private val contentType: String?
 ) {
     private var metadata: Map<String, String>? = null
     private var storageClass: StorageClass? = null
@@ -43,7 +43,7 @@ class PutObjectSpec internal constructor(
         }
         return PutObjectResult(
             eTag = response.eTag,
-            versionId = response.versionId,
+            versionId = response.versionId
         )
     }
 }

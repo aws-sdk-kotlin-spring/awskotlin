@@ -9,5 +9,5 @@ data class DeleteSecretResult(
     /** The name of the deleted secret. */
     val name: String?,
     /** When the secret is scheduled for deletion, or `null` when [DeleteSecretSpec.forceDeleteWithoutRecovery] was used. */
-    val deletionDate: Instant?,
+    val deletionDate: Instant?
 )

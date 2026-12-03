@@ -16,12 +16,12 @@ data class SqsProperties(
     val enabled: Boolean = true,
     val endpoint: String? = null,
     val region: String? = null,
-    val listener: Listener = Listener(),
+    val listener: Listener = Listener()
 ) {
     data class Listener(
         val autoStartup: Boolean = true,
         val maxConcurrentMessages: Int = 10,
         @KotlinDuration val pollTime: Duration = 10.seconds,
-        @KotlinDuration val shutdownTimeout: Duration = 20.seconds,
+        @KotlinDuration val shutdownTimeout: Duration = 20.seconds
     )
 }

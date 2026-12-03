@@ -22,6 +22,8 @@ dependencies {
     api(project(":core"))
     implementation(libs.bundles.spring)
     implementation(libs.bundles.kotlin)
+    compileOnly(libs.bundles.jackson)
+    testImplementation(libs.bundles.jackson)
     testImplementation(libs.bundles.springtest)
     testImplementation(libs.bundles.kotlintest)
     testImplementation(libs.bundles.mockk)

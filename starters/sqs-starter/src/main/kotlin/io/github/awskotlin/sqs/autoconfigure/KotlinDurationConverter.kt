@@ -29,13 +29,13 @@ class KotlinDurationConverter : ConditionalGenericConverter {
         // Binder.handleBindResult re-converts the bound value to the declared target
         // type, so the boxed Duration must also be accepted for the erased long target.
         GenericConverter.ConvertiblePair(Duration::class.java, Long::class.javaObjectType),
-        GenericConverter.ConvertiblePair(String::class.java, Duration::class.java),
+        GenericConverter.ConvertiblePair(String::class.java, Duration::class.java)
     )
 
-    override fun matches(sourceType: TypeDescriptor, targetType: TypeDescriptor,): Boolean =
+    override fun matches(sourceType: TypeDescriptor, targetType: TypeDescriptor): Boolean =
         targetType.hasAnnotation(KotlinDuration::class.java) || targetType.type == Duration::class.java
 
-    override fun convert(source: Any?, sourceType: TypeDescriptor, targetType: TypeDescriptor,): Any? = when (source) {
+    override fun convert(source: Any?, sourceType: TypeDescriptor, targetType: TypeDescriptor): Any? = when (source) {
         null -> null
         is Duration -> source
         else -> Duration.parse(source.toString().trim())

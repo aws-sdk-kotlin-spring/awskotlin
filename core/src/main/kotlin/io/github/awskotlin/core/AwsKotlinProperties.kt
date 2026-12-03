@@ -14,5 +14,5 @@ data class AwsKotlinProperties(
     val endpoint: String? = null,
     val accessKeyId: String? = null,
     val secretAccessKey: String? = null,
-    val profileName: String? = null,
+    val profileName: String? = null
 )

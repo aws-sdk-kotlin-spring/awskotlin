@@ -23,7 +23,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 class SnsSqsFanOutAutoConfigurationTest {
     private val runner =
         ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(SnsSqsFanOutAutoConfiguration::class.java),
+            AutoConfigurations.of(SnsSqsFanOutAutoConfiguration::class.java)
         )
 
     private fun withClientMocks() = runner

@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration
 class SnsAutoConfigurationTest {
     private val runner =
         ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SnsAutoConfiguration::class.java),
+            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SnsAutoConfiguration::class.java)
         )
 
     @Test
@@ -25,7 +25,7 @@ class SnsAutoConfigurationTest {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBeanNamesForType(SnsClient::class.java).size shouldBe 1
             context.getBeanNamesForType(SnsTemplate::class.java).size shouldBe 1
@@ -41,7 +41,7 @@ class SnsAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.sns.region=eu-west-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SnsClient::class.java).config.region shouldBe "eu-west-1"
         }
@@ -53,7 +53,7 @@ class SnsAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.sns.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SnsClient::class.java).config.endpointUrl?.toString() shouldBe "http://localhost:4566"
         }
@@ -65,7 +65,7 @@ class SnsAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SnsClient::class.java).config.endpointUrl?.toString() shouldBe "http://localhost:4566"
         }
@@ -75,7 +75,7 @@ class SnsAutoConfigurationTest {
     fun `awskotlin sns enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.sns.enabled=false",
+            "awskotlin.sns.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SnsClient::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SnsTemplate::class.java).isEmpty() shouldBe true
@@ -86,7 +86,7 @@ class SnsAutoConfigurationTest {
     fun `awskotlin enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.enabled=false",
+            "awskotlin.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SnsClient::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SnsTemplate::class.java).isEmpty() shouldBe true
@@ -96,7 +96,7 @@ class SnsAutoConfigurationTest {
     @Test
     fun `user SnsClient bean wins`() {
         runner.withPropertyValues(
-            "awskotlin.region=us-east-1",
+            "awskotlin.region=us-east-1"
         ).withUserConfiguration(UserSnsClientConfiguration::class.java).run { context ->
             context.getBeanNamesForType(SnsClient::class.java).size shouldBe 1
             val userBean = context.getBean("userSnsClient")

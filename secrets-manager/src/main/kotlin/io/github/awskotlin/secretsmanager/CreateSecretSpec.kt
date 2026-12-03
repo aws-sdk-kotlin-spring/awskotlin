@@ -13,7 +13,7 @@ class CreateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
     private val secretId: String,
     private val secretValue: String,
-    private val description: String?,
+    private val description: String?
 ) {
     private var kmsKeyId: String? = null
     private var forceOverwriteReplicaSecret: Boolean? = null
@@ -45,13 +45,13 @@ class CreateSecretSpec internal constructor(
         return CreateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
-                "CreateSecret returned no ARN for $secretId",
+                "CreateSecret returned no ARN for $secretId"
             ),
             name = response.name ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
-                "CreateSecret returned no name for $secretId",
+                "CreateSecret returned no name for $secretId"
             ),
-            versionId = response.versionId,
+            versionId = response.versionId
         )
     }
 }

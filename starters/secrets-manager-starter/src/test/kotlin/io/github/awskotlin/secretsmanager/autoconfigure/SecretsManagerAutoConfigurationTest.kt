@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration
 class SecretsManagerAutoConfigurationTest {
     private val runner =
         ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SecretsManagerAutoConfiguration::class.java),
+            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SecretsManagerAutoConfiguration::class.java)
         )
 
     @Test
@@ -25,7 +25,7 @@ class SecretsManagerAutoConfigurationTest {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBeanNamesForType(SecretsManagerClient::class.java).size shouldBe 1
             context.getBeanNamesForType(SecretsManagerTemplate::class.java).size shouldBe 1
@@ -41,7 +41,7 @@ class SecretsManagerAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.secrets-manager.region=eu-west-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SecretsManagerClient::class.java).config.region shouldBe "eu-west-1"
         }
@@ -53,7 +53,7 @@ class SecretsManagerAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.secrets-manager.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SecretsManagerClient::class.java).config.endpointUrl?.toString() shouldBe
                 "http://localhost:4566"
@@ -66,7 +66,7 @@ class SecretsManagerAutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(SecretsManagerClient::class.java).config.endpointUrl?.toString() shouldBe
                 "http://localhost:4566"
@@ -77,7 +77,7 @@ class SecretsManagerAutoConfigurationTest {
     fun `awskotlin secrets-manager enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.secrets-manager.enabled=false",
+            "awskotlin.secrets-manager.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SecretsManagerClient::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SecretsManagerTemplate::class.java).isEmpty() shouldBe true
@@ -88,7 +88,7 @@ class SecretsManagerAutoConfigurationTest {
     fun `awskotlin enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.enabled=false",
+            "awskotlin.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SecretsManagerClient::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SecretsManagerTemplate::class.java).isEmpty() shouldBe true
@@ -98,7 +98,7 @@ class SecretsManagerAutoConfigurationTest {
     @Test
     fun `user SecretsManagerClient bean wins`() {
         runner.withPropertyValues(
-            "awskotlin.region=us-east-1",
+            "awskotlin.region=us-east-1"
         ).withUserConfiguration(UserSecretsManagerClientConfiguration::class.java).run { context ->
             context.getBeanNamesForType(SecretsManagerClient::class.java).size shouldBe 1
             val userBean = context.getBean("userSecretsManagerClient")

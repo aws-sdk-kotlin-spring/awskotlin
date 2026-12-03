@@ -11,5 +11,5 @@ enum class SnsNotificationType {
     SubscriptionConfirmation,
 
     /** Sent to an endpoint when its subscription is removed. */
-    UnsubscribeConfirmation,
+    UnsubscribeConfirmation
 }

@@ -15,7 +15,7 @@ import aws.sdk.kotlin.services.sns.deleteTopic
 class TopicOperations internal constructor(
     private val client: SnsClient,
     private val topicResolver: SnsTopicResolver,
-    private val topicNameOrArn: String,
+    private val topicNameOrArn: String
 ) {
     /**
      * Publishes [message] to the topic; the commonly-used [subject] is a direct parameter,
@@ -26,7 +26,7 @@ class TopicOperations internal constructor(
     suspend fun publish(
         message: String,
         subject: String? = null,
-        configure: PublishSpec.() -> Unit = {},
+        configure: PublishSpec.() -> Unit = {}
     ): PublishResult = PublishSpec(client, topicResolver, topicNameOrArn, message, subject).apply(configure).execute()
 
     /**
@@ -40,7 +40,7 @@ class TopicOperations internal constructor(
         protocol: String,
         endpoint: String,
         rawMessageDelivery: Boolean? = null,
-        configure: SubscribeSpec.() -> Unit = {},
+        configure: SubscribeSpec.() -> Unit = {}
     ): String = SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint, rawMessageDelivery)
         .apply(configure)
         .execute()

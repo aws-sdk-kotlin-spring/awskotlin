@@ -173,7 +173,7 @@ class SqsLocalStackIntegrationTest {
 
     private fun contextRunner(): ApplicationContextRunner = ApplicationContextRunner()
         .withConfiguration(
-            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SqsAutoConfiguration::class.java),
+            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SqsAutoConfiguration::class.java)
         )
         .withPropertyValues(
             "awskotlin.region=us-east-1",
@@ -181,7 +181,7 @@ class SqsLocalStackIntegrationTest {
             "awskotlin.secret-access-key=test",
             "awskotlin.sqs.endpoint=http://${container.host}:${container.firstMappedPort}",
             "awskotlin.sqs.listener.poll-time=1s",
-            "awskotlin.sqs.listener.shutdown-timeout=5s",
+            "awskotlin.sqs.listener.shutdown-timeout=5s"
         )
 
     private fun newQueue(): String {

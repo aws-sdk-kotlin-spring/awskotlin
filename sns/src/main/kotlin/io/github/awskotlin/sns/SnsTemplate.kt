@@ -11,7 +11,7 @@ import aws.sdk.kotlin.services.sns.unsubscribe
  */
 class SnsTemplate(
     private val client: SnsClient,
-    private val topicResolver: SnsTopicResolver = SnsTopicResolver(client),
+    private val topicResolver: SnsTopicResolver = SnsTopicResolver(client)
 ) {
     /** Returns operations scoped to the topic identified by [topicNameOrArn]. No request is made. */
     fun topic(topicNameOrArn: String): TopicOperations = TopicOperations(client, topicResolver, topicNameOrArn)
@@ -21,7 +21,7 @@ class SnsTemplate(
      * optional trailing [configure] lambda ([CreateTopicSpec] receiver). A direct suspend
      * terminal that returns the topic ARN. Creation is idempotent.
      */
-    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {},): String =
+    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String =
         CreateTopicSpec(client, name).apply(configure).execute()
 
     /** Cancels the subscription identified by [subscriptionArn]. */

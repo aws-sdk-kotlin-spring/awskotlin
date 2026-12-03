@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Bean
     prefix = "awskotlin",
     name = ["enabled", "secrets-manager.enabled"],
     havingValue = "true",
-    matchIfMissing = true,
+    matchIfMissing = true
 )
 @EnableConfigurationProperties(SecretsManagerProperties::class)
 class SecretsManagerAutoConfiguration {
@@ -35,7 +35,7 @@ class SecretsManagerAutoConfiguration {
     fun secretsManagerClient(
         properties: AwsKotlinProperties,
         secretsManagerProperties: SecretsManagerProperties,
-        credentialsProvider: CredentialsProvider,
+        credentialsProvider: CredentialsProvider
     ): SecretsManagerClient {
         val endpoint = secretsManagerProperties.endpoint ?: properties.endpoint
         return SecretsManagerClient {

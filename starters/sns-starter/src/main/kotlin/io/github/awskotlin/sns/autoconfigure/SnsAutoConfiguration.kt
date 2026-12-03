@@ -28,7 +28,7 @@ import org.springframework.context.annotation.Bean
     prefix = "awskotlin",
     name = ["enabled", "sns.enabled"],
     havingValue = "true",
-    matchIfMissing = true,
+    matchIfMissing = true
 )
 @EnableConfigurationProperties(SnsProperties::class)
 class SnsAutoConfiguration {
@@ -37,7 +37,7 @@ class SnsAutoConfiguration {
     fun snsClient(
         properties: AwsKotlinProperties,
         snsProperties: SnsProperties,
-        credentialsProvider: CredentialsProvider,
+        credentialsProvider: CredentialsProvider
     ): SnsClient {
         val endpoint = snsProperties.endpoint ?: properties.endpoint
         return SnsClient {

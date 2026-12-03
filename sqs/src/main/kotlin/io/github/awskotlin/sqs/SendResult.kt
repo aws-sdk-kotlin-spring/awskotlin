@@ -5,5 +5,5 @@ data class SendResult(
     /** The message id assigned by SQS. */
     val messageId: String?,
     /** The sequence number, present only for FIFO queues. */
-    val sequenceNumber: String?,
+    val sequenceNumber: String?
 )

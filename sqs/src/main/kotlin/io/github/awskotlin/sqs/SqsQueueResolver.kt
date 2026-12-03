@@ -23,7 +23,7 @@ class SqsQueueResolver(private val client: SqsClient) {
         if (queueNameOrUrl.endsWith(".fifo")) {
             throw SqsClientException(
                 SqsClientException.Code.VALIDATION,
-                "FIFO queues are not supported: $queueNameOrUrl",
+                "FIFO queues are not supported: $queueNameOrUrl"
             )
         }
         if (queueNameOrUrl.startsWith("https://") || queueNameOrUrl.startsWith("http://")) {
@@ -37,12 +37,12 @@ class SqsQueueResolver(private val client: SqsClient) {
                     throw SqsClientException(
                         SqsClientException.Code.NOT_FOUND,
                         "Queue not found: $queueNameOrUrl",
-                        e,
+                        e
                     )
                 }
                 response.queueUrl ?: throw SqsClientException(
                     SqsClientException.Code.NOT_FOUND,
-                    "Queue not found: $queueNameOrUrl",
+                    "Queue not found: $queueNameOrUrl"
                 )
             }
         }

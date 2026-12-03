@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Bean
  */
 @AutoConfiguration(
     after = [SnsAutoConfiguration::class],
-    afterName = ["io.github.awskotlin.sqs.autoconfigure.SqsAutoConfiguration"],
+    afterName = ["io.github.awskotlin.sqs.autoconfigure.SqsAutoConfiguration"]
 )
 @ConditionalOnClass(SqsClient::class)
 @ConditionalOnBean(SqsClient::class)
@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Bean
     prefix = "awskotlin.sns.fanout",
     name = ["enabled"],
     havingValue = "true",
-    matchIfMissing = true,
+    matchIfMissing = true
 )
 class SnsSqsFanOutAutoConfiguration {
     @Bean
@@ -38,6 +38,6 @@ class SnsSqsFanOutAutoConfiguration {
     fun snsSqsFanOutInitializer(
         sns: SnsTemplate,
         sqsClient: SqsClient,
-        fanOuts: ObjectProvider<SnsSqsFanOut>,
+        fanOuts: ObjectProvider<SnsSqsFanOut>
     ): SnsSqsFanOutInitializer = SnsSqsFanOutInitializer(sns, sqsClient, fanOuts.orderedStream().toList())
 }

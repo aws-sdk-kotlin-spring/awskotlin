@@ -9,5 +9,5 @@ data class DeleteError(
     /** The modeled error code, for example `AccessDenied`. */
     val code: String?,
     /** The modeled error message. */
-    val message: String?,
+    val message: String?
 )

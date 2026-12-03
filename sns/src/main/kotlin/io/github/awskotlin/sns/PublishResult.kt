@@ -5,5 +5,5 @@ data class PublishResult(
     /** The message id assigned by SNS. */
     val messageId: String?,
     /** The sequence number, present only for FIFO topics. */
-    val sequenceNumber: String?,
+    val sequenceNumber: String?
 )

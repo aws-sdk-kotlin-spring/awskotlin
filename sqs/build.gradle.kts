@@ -25,6 +25,8 @@ dependencies {
     implementation(libs.bundles.spring)
     implementation(libs.kotlinReflect)
     implementation(libs.kotlinxSerializationJson)
+    compileOnly(libs.bundles.jackson)
+    testImplementation(libs.bundles.jackson)
     testImplementation(libs.bundles.springtest)
     testImplementation(libs.bundles.kotlintest)
     testImplementation(libs.bundles.mockk)

@@ -7,5 +7,5 @@ data class CreateSecretResult(
     /** The name of the created secret. */
     val name: String,
     /** The version id of the created secret version. */
-    val versionId: String?,
+    val versionId: String?
 )

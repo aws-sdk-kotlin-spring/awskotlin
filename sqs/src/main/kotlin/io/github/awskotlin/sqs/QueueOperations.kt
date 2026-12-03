@@ -33,7 +33,7 @@ class QueueOperations internal constructor(
     private val client: SqsClient,
     private val converter: SqsMessageConverter,
     private val queueResolver: SqsQueueResolver,
-    private val queueNameOrUrl: String,
+    private val queueNameOrUrl: String
 ) {
     /**
      * Creates this queue; options are set by calling the option methods in the
@@ -53,7 +53,7 @@ class QueueOperations internal constructor(
      * trailing [configure] lambda ([SendSpec] receiver). A direct suspend terminal that
      * returns the send result.
      */
-    suspend fun send(payload: Any, delay: Duration? = null, configure: SendSpec.() -> Unit = {},): SendResult =
+    suspend fun send(payload: Any, delay: Duration? = null, configure: SendSpec.() -> Unit = {}): SendResult =
         SendSpec(client, converter, queueResolver, queueNameOrUrl, payload, delay).apply(configure).execute()
 
     /**
@@ -107,19 +107,19 @@ class QueueOperations internal constructor(
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Cannot delete messages: receipt handle is invalid or expired",
-                e,
+                e
             )
         } catch (e: MessageNotInflight) {
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Cannot delete messages: message is not in flight",
-                e,
+                e
             )
         } catch (e: SdkSqsException) {
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to delete messages on $queueNameOrUrl",
-                e,
+                e
             )
         }
         val failed = response.failed.orEmpty()
@@ -127,7 +127,7 @@ class QueueOperations internal constructor(
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to delete ${failed.size} message(s) on $queueNameOrUrl: " +
-                    failed.joinToString { it.message ?: "unknown error" },
+                    failed.joinToString { it.message ?: "unknown error" }
             )
         }
     }
@@ -147,19 +147,19 @@ class QueueOperations internal constructor(
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Cannot reject message: receipt handle is invalid or expired",
-                e,
+                e
             )
         } catch (e: MessageNotInflight) {
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Cannot reject message: message is not in flight",
-                e,
+                e
             )
         } catch (e: SdkSqsException) {
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to reject message on $queueNameOrUrl",
-                e,
+                e
             )
         }
     }
@@ -175,7 +175,7 @@ internal suspend fun deleteSqsMessage(
     client: SqsClient,
     queueUrl: String,
     receiptHandle: String,
-    queueNameOrUrl: String = queueUrl,
+    queueNameOrUrl: String = queueUrl
 ) {
     try {
         client.deleteMessage {
@@ -188,19 +188,19 @@ internal suspend fun deleteSqsMessage(
         throw SqsClientException(
             SqsClientException.Code.OPERATION,
             "Cannot delete message: receipt handle is invalid or expired",
-            e,
+            e
         )
     } catch (e: MessageNotInflight) {
         throw SqsClientException(
             SqsClientException.Code.OPERATION,
             "Cannot delete message: message is not in flight",
-            e,
+            e
         )
     } catch (e: SdkSqsException) {
         throw SqsClientException(
             SqsClientException.Code.OPERATION,
             "Failed to delete message on $queueNameOrUrl",
-            e,
+            e
         )
     }
 }

@@ -24,14 +24,14 @@ import tools.jackson.databind.json.JsonMapper
 @AutoConfiguration(
     before = [SqsAutoConfiguration::class],
     after = [AwsKotlinAutoConfiguration::class],
-    afterName = ["org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration"],
+    afterName = ["org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration"]
 )
 @ConditionalOnClass(SqsClient::class, JsonMapper::class)
 @ConditionalOnProperty(
     prefix = "awskotlin",
     name = ["enabled", "sqs.enabled"],
     havingValue = "true",
-    matchIfMissing = true,
+    matchIfMissing = true
 )
 @Conditional(OnPreferredJsonMapperJacksonCondition::class)
 @ConditionalOnBean(JsonMapper::class)

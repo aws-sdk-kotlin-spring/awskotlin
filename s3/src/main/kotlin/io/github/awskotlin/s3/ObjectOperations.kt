@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 class ObjectOperations internal constructor(
     private val client: S3Client,
     private val bucket: String,
-    private val key: String,
+    private val key: String
 ) {
     /**
      * Uploads the UTF-8 [body]; the commonly-used [contentType] is a direct parameter, and
@@ -47,7 +47,7 @@ class ObjectOperations internal constructor(
     suspend fun put(
         body: ByteArray,
         contentType: String? = null,
-        configure: PutObjectSpec.() -> Unit = {},
+        configure: PutObjectSpec.() -> Unit = {}
     ): PutObjectResult = put(ByteStream.fromBytes(body), contentType, configure)
 
     /**
@@ -71,7 +71,7 @@ class ObjectOperations internal constructor(
     suspend fun put(
         body: ByteStream,
         contentType: String? = null,
-        configure: PutObjectSpec.() -> Unit = {},
+        configure: PutObjectSpec.() -> Unit = {}
     ): PutObjectResult = PutObjectSpec(client, bucket, key, body, contentType).apply(configure).execute()
 
     /**
@@ -87,7 +87,7 @@ class ObjectOperations internal constructor(
             key = this@ObjectOperations.key
             this.range = range
             this.versionId = versionId
-        },
+        }
     ) { it.body?.toByteArray() }
 
     /**
@@ -102,7 +102,7 @@ class ObjectOperations internal constructor(
      * the option methods in the optional trailing [configure] lambda ([CopyObjectSpec]
      * receiver). A direct suspend terminal that returns the copy result.
      */
-    suspend fun copyTo(destinationKey: String, configure: CopyObjectSpec.() -> Unit = {},): CopyObjectResult =
+    suspend fun copyTo(destinationKey: String, configure: CopyObjectSpec.() -> Unit = {}): CopyObjectResult =
         CopyObjectSpec(client, bucket, key, destinationKey).apply(configure).execute()
 
     /**
@@ -116,7 +116,7 @@ class ObjectOperations internal constructor(
         }
         return DeleteObjectResult(
             deleteMarker = response.deleteMarker == true,
-            versionId = response.versionId,
+            versionId = response.versionId
         )
     }
 
@@ -145,6 +145,6 @@ class ObjectOperations internal constructor(
             bucket = this@ObjectOperations.bucket
             key = this@ObjectOperations.key
         },
-        duration,
+        duration
     ).url
 }

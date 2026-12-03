@@ -9,5 +9,5 @@ enum class ConversionErrorPolicy {
      * Drops the message from the results and leaves it in the queue — it becomes visible
      * again after the visibility timeout. The message is never deleted in this mode.
      */
-    SKIP,
+    SKIP
 }

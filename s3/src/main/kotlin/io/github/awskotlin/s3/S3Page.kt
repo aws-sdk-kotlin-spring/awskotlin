@@ -11,5 +11,5 @@ data class S3Page(
     /** The token for the next page, present only when the listing is truncated. */
     val nextContinuationToken: String?,
     /** The number of keys returned on this page. */
-    val keyCount: Int?,
+    val keyCount: Int?
 )

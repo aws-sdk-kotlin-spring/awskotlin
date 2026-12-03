@@ -14,15 +14,10 @@ import aws.sdk.kotlin.services.sqs.setQueueAttributes
  * With [rawMessageDelivery] `false` (the default) the queue receives the SNS JSON envelope,
  * parseable with [SnsNotificationParser]; with `true` it receives the published body unchanged.
  */
-class SnsSqsFanOut(val topic: String, val queue: String, val rawMessageDelivery: Boolean = false,)
+class SnsSqsFanOut(val topic: String, val queue: String, val rawMessageDelivery: Boolean = false)
 
 /** Resolved identifiers of an initialized fan-out bridge. */
-class SnsSqsFanOutResult(
-    val topicArn: String,
-    val queueUrl: String,
-    val queueArn: String,
-    val subscriptionArn: String?,
-)
+class SnsSqsFanOutResult(val topicArn: String, val queueUrl: String, val queueArn: String, val subscriptionArn: String?)
 
 /**
  * Creates the topic and queue, grants the topic permission to send to the queue, and
@@ -32,12 +27,12 @@ class SnsSqsFanOutResult(
  * policy is overwritten. The policy grants `sqs:SendMessage` to `sns.amazonaws.com` scoped to
  * this topic via an `aws:SourceArn` condition.
  */
-suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut,): SnsSqsFanOutResult {
+suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut): SnsSqsFanOutResult {
     val topicArn = sns.createTopic(fanOut.topic)
     val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
         ?: throw SnsClientException(
             SnsClientException.Code.RESPONSE,
-            "CreateQueue returned no queueUrl for ${fanOut.queue}",
+            "CreateQueue returned no queueUrl for ${fanOut.queue}"
         )
     val queueArn = sqsClient.getQueueAttributes {
         this.queueUrl = queueUrl
@@ -45,7 +40,7 @@ suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOu
     }.attributes?.get(QueueAttributeName.QueueArn)
         ?: throw SnsClientException(
             SnsClientException.Code.RESPONSE,
-            "GetQueueAttributes returned no QueueArn for $queueUrl",
+            "GetQueueAttributes returned no QueueArn for $queueUrl"
         )
     sqsClient.setQueueAttributes {
         this.queueUrl = queueUrl

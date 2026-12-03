@@ -15,7 +15,7 @@ class PublishSpec internal constructor(
     private val topicResolver: SnsTopicResolver,
     private val topicNameOrArn: String,
     private val message: String,
-    private val subject: String?,
+    private val subject: String?
 ) {
     private var messageStructure: String? = null
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
@@ -42,7 +42,7 @@ class PublishSpec internal constructor(
         }
         return PublishResult(
             messageId = response.messageId,
-            sequenceNumber = response.sequenceNumber,
+            sequenceNumber = response.sequenceNumber
         )
     }
 }

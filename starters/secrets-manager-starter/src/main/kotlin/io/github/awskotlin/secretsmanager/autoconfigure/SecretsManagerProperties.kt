@@ -12,5 +12,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class SecretsManagerProperties(
     val enabled: Boolean = true,
     val endpoint: String? = null,
-    val region: String? = null,
+    val region: String? = null
 )

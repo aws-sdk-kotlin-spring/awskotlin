@@ -13,5 +13,5 @@ data class S3Properties(
     val enabled: Boolean = true,
     val endpoint: String? = null,
     val region: String? = null,
-    val pathStyleAccessEnabled: Boolean? = null,
+    val pathStyleAccessEnabled: Boolean? = null
 )

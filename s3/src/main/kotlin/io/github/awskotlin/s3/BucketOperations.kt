@@ -13,7 +13,7 @@ import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
 /**
  * Bucket-scoped S3 operations. Created via [S3Template.bucket].
  */
-class BucketOperations internal constructor(private val client: S3Client, private val bucket: String,) {
+class BucketOperations internal constructor(private val client: S3Client, private val bucket: String) {
     /**
      * Returns `true` when the bucket exists and is accessible.
      *
@@ -68,7 +68,7 @@ class BucketOperations internal constructor(private val client: S3Client, privat
                     key = it.key ?: "",
                     versionId = it.versionId,
                     deleteMarker = it.deleteMarker == true,
-                    deleteMarkerVersionId = it.deleteMarkerVersionId,
+                    deleteMarkerVersionId = it.deleteMarkerVersionId
                 )
             },
             errors = response.errors.orEmpty().map {
@@ -76,9 +76,9 @@ class BucketOperations internal constructor(private val client: S3Client, privat
                     key = it.key,
                     versionId = it.versionId,
                     code = it.code,
-                    message = it.message,
+                    message = it.message
                 )
-            },
+            }
         )
     }
 

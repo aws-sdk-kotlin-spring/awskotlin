@@ -12,7 +12,7 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 class SqsTemplate(
     private val client: SqsClient,
     private val converter: SqsMessageConverter = KotlinxSqsMessageConverter(),
-    private val queueResolver: SqsQueueResolver = SqsQueueResolver(client),
+    private val queueResolver: SqsQueueResolver = SqsQueueResolver(client)
 ) {
     /** Returns operations scoped to [queueNameOrUrl]. No request is made. */
     fun queue(queueNameOrUrl: String): QueueOperations =

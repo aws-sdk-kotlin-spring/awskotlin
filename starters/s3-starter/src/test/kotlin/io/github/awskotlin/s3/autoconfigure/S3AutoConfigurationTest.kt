@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration
 class S3AutoConfigurationTest {
     private val runner =
         ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, S3AutoConfiguration::class.java),
+            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, S3AutoConfiguration::class.java)
         )
 
     @Test
@@ -25,7 +25,7 @@ class S3AutoConfigurationTest {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBeanNamesForType(S3Client::class.java).size shouldBe 1
             context.getBeanNamesForType(S3Template::class.java).size shouldBe 1
@@ -42,7 +42,7 @@ class S3AutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.s3.region=eu-west-1",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(S3Client::class.java).config.region shouldBe "eu-west-1"
         }
@@ -54,7 +54,7 @@ class S3AutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.s3.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             val config = context.getBean(S3Client::class.java).config
             config.forcePathStyle shouldBe true
@@ -68,7 +68,7 @@ class S3AutoConfigurationTest {
             "awskotlin.region=us-east-1",
             "awskotlin.endpoint=http://localhost:4566",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             val config = context.getBean(S3Client::class.java).config
             config.forcePathStyle shouldBe true
@@ -83,7 +83,7 @@ class S3AutoConfigurationTest {
             "awskotlin.s3.endpoint=http://localhost:4566",
             "awskotlin.s3.path-style-access-enabled=false",
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBean(S3Client::class.java).config.forcePathStyle shouldBe false
         }
@@ -93,7 +93,7 @@ class S3AutoConfigurationTest {
     fun `awskotlin s3 enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.s3.enabled=false",
+            "awskotlin.s3.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(S3Client::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(S3Template::class.java).isEmpty() shouldBe true
@@ -104,7 +104,7 @@ class S3AutoConfigurationTest {
     fun `awskotlin enabled=false removes the beans`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
-            "awskotlin.enabled=false",
+            "awskotlin.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(S3Client::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(S3Template::class.java).isEmpty() shouldBe true
@@ -114,7 +114,7 @@ class S3AutoConfigurationTest {
     @Test
     fun `user S3Client bean wins`() {
         runner.withPropertyValues(
-            "awskotlin.region=us-east-1",
+            "awskotlin.region=us-east-1"
         ).withUserConfiguration(UserS3ClientConfiguration::class.java).run { context ->
             context.getBeanNamesForType(S3Client::class.java).size shouldBe 1
             val userBean = context.getBean("userS3Client")

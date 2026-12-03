@@ -24,7 +24,7 @@ class AwsKotlinCredentialsProviderFactoryTest {
     fun `static credentials produce StaticCredentialsProvider when both keys are present`() {
         val provider =
             AwsKotlinCredentialsProviderFactory.create(
-                AwsKotlinProperties(accessKeyId = "test-access-key", secretAccessKey = "test-secret-key"),
+                AwsKotlinProperties(accessKeyId = "test-access-key", secretAccessKey = "test-secret-key")
             )
         provider.shouldBeInstanceOf<StaticCredentialsProvider>()
         val credentials = runBlocking { provider.resolve() }
@@ -36,7 +36,7 @@ class AwsKotlinCredentialsProviderFactoryTest {
     fun `profile override produces ProfileCredentialsProvider`() {
         val provider =
             AwsKotlinCredentialsProviderFactory.create(
-                AwsKotlinProperties(profileName = "test-profile", region = "us-east-1"),
+                AwsKotlinProperties(profileName = "test-profile", region = "us-east-1")
             )
         val profileProvider = provider.shouldBeInstanceOf<ProfileCredentialsProvider>()
         profileProvider.profileName shouldBe "test-profile"

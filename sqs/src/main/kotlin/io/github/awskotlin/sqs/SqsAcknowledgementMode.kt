@@ -6,5 +6,5 @@ enum class SqsAcknowledgementMode {
     AUTO,
 
     /** Leave the message in the queue; the caller must acknowledge or reject it. */
-    MANUAL,
+    MANUAL
 }

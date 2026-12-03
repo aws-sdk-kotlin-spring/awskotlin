@@ -5,5 +5,5 @@ data class DeleteObjectResult(
     /** `true` when a delete marker was created (versioned buckets). */
     val deleteMarker: Boolean,
     /** The version id of the deleted object version, when the bucket is versioned. */
-    val versionId: String?,
+    val versionId: String?
 )

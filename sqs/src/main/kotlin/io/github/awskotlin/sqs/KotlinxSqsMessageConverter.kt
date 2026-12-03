@@ -13,7 +13,7 @@ import kotlin.reflect.full.starProjectedType
  * are ignored when reading. Conversion failures are wrapped in [SqsClientException] with
  * [SqsClientException.Code.CONVERSION] and the serialization error preserved as the cause.
  */
-class KotlinxSqsMessageConverter(private val json: Json = Json { ignoreUnknownKeys = true },) : SqsMessageConverter {
+class KotlinxSqsMessageConverter(private val json: Json = Json { ignoreUnknownKeys = true }) : SqsMessageConverter {
     override fun toBody(payload: Any): String {
         if (payload is String) return payload
         return try {
@@ -24,7 +24,7 @@ class KotlinxSqsMessageConverter(private val json: Json = Json { ignoreUnknownKe
             throw SqsClientException(
                 SqsClientException.Code.CONVERSION,
                 "Failed to serialize payload of type ${payload.javaClass.name} to a message body",
-                e,
+                e
             )
         }
     }
@@ -39,7 +39,7 @@ class KotlinxSqsMessageConverter(private val json: Json = Json { ignoreUnknownKe
                 json.decodeFromString(serializer(targetType.kotlin.starProjectedType), body)
                     ?: throw SqsClientException(
                         SqsClientException.Code.CONVERSION,
-                        "Message body converted to null for type ${targetType.name}",
+                        "Message body converted to null for type ${targetType.name}"
                     )
 
             @Suppress("UNCHECKED_CAST")
@@ -50,7 +50,7 @@ class KotlinxSqsMessageConverter(private val json: Json = Json { ignoreUnknownKe
             throw SqsClientException(
                 SqsClientException.Code.CONVERSION,
                 "Failed to deserialize message body to ${targetType.name}",
-                e,
+                e
             )
         }
     }

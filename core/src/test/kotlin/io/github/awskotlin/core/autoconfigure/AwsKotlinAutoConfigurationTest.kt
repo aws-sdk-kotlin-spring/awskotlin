@@ -47,7 +47,7 @@ class AwsKotlinAutoConfigurationTest {
     fun `static properties produce StaticCredentialsProvider bean`() {
         runner.withPropertyValues(
             "awskotlin.access-key-id=test-access-key",
-            "awskotlin.secret-access-key=test-secret-key",
+            "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             val provider = context.getBean(CredentialsProvider::class.java)
             provider.shouldBeInstanceOf<StaticCredentialsProvider>()

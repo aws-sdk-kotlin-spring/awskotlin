@@ -71,7 +71,7 @@ class SqsTemplateTest {
         receiptHandle = "rh-1",
         body = "p",
         attributes = emptyMap(),
-        messageAttributes = emptyMap(),
+        messageAttributes = emptyMap()
     )
 
     @Test
@@ -231,7 +231,7 @@ class SqsTemplateTest {
                 receiptHandle = "rh-1",
                 body = orderJson,
                 attributes = mapOf("SentTimestamp" to "1700000000000"),
-                messageAttributes = message.messageAttributes!!,
+                messageAttributes = message.messageAttributes!!
             )
         deleteRequest.captured.queueUrl shouldBe queueUrl
         deleteRequest.captured.receiptHandle shouldBe "rh-1"
@@ -482,7 +482,7 @@ class SqsTemplateTest {
         template.queue(queueName).acknowledge(
             listOf(
                 receivedMessage(),
-                receivedMessage().copy(messageId = "m-2", receiptHandle = "rh-2"),
+                receivedMessage().copy(messageId = "m-2", receiptHandle = "rh-2")
             )
         )
 
@@ -510,7 +510,7 @@ class SqsTemplateTest {
             template.queue(queueName).acknowledge(
                 listOf(
                     receivedMessage(),
-                    receivedMessage().copy(messageId = "m-2", receiptHandle = "rh-2"),
+                    receivedMessage().copy(messageId = "m-2", receiptHandle = "rh-2")
                 )
             )
         }

@@ -13,7 +13,7 @@ class UpdateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
     private val secretId: String,
     private val secretValue: String,
-    private val description: String?,
+    private val description: String?
 ) {
     private var kmsKeyId: String? = null
 
@@ -38,13 +38,13 @@ class UpdateSecretSpec internal constructor(
         return UpdateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
-                "UpdateSecret returned no ARN for $secretId",
+                "UpdateSecret returned no ARN for $secretId"
             ),
             name = response.name ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
-                "UpdateSecret returned no name for $secretId",
+                "UpdateSecret returned no name for $secretId"
             ),
-            versionId = response.versionId,
+            versionId = response.versionId
         )
     }
 }

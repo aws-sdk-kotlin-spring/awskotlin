@@ -17,7 +17,7 @@ class SubscribeSpec internal constructor(
     private val topicNameOrArn: String,
     private val protocol: String,
     private val endpoint: String,
-    private val rawMessageDelivery: Boolean?,
+    private val rawMessageDelivery: Boolean?
 ) {
     private var attributes: Map<String, String>? = null
     private var returnSubscriptionArn: Boolean? = null
@@ -50,7 +50,7 @@ class SubscribeSpec internal constructor(
         val subArn = response.subscriptionArn
             ?: throw SnsClientException(
                 SnsClientException.Code.RESPONSE,
-                "SNS subscribe for endpoint $endpoint returned no subscriptionArn",
+                "SNS subscribe for endpoint $endpoint returned no subscriptionArn"
             )
         val rawDelivery = rawMessageDelivery
         if (rawDelivery != null) {

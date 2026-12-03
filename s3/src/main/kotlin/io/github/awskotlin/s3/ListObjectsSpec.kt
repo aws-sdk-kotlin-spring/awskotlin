@@ -16,7 +16,7 @@ import aws.sdk.kotlin.services.s3.model.Object as S3Object
 class ListObjectsSpec internal constructor(
     private val client: S3Client,
     private val bucket: String,
-    private val prefix: String? = null,
+    private val prefix: String? = null
 ) {
     private var maxKeys: Int? = null
     private var delimiter: String? = null
@@ -65,7 +65,7 @@ class ListObjectsSpec internal constructor(
             contents = response.contents.orEmpty(),
             commonPrefixes = response.commonPrefixes.orEmpty().mapNotNull { it.prefix },
             nextContinuationToken = response.nextContinuationToken,
-            keyCount = response.keyCount,
+            keyCount = response.keyCount
         )
     }
 }

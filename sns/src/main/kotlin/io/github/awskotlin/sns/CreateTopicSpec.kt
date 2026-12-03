@@ -9,7 +9,7 @@ import aws.sdk.kotlin.services.sns.createTopic
  * [execute] creates the topic and returns its ARN. Creation is idempotent for an
  * existing topic name. SDK exceptions propagate unchanged.
  */
-class CreateTopicSpec internal constructor(private val client: SnsClient, private val name: String,) {
+class CreateTopicSpec internal constructor(private val client: SnsClient, private val name: String) {
     private var attributes: Map<String, String>? = null
 
     /** Sets topic attributes sent with the create request (for example `FifoTopic` to `true`). */
@@ -29,7 +29,7 @@ class CreateTopicSpec internal constructor(private val client: SnsClient, privat
         }
         return response.topicArn ?: throw SnsClientException(
             SnsClientException.Code.RESPONSE,
-            "CreateTopic returned no topicArn for $name",
+            "CreateTopic returned no topicArn for $name"
         )
     }
 }

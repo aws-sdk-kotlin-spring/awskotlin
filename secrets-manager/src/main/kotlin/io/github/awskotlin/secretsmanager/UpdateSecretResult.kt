@@ -7,5 +7,5 @@ data class UpdateSecretResult(
     /** The name of the updated secret. */
     val name: String,
     /** The version id of the new secret version. */
-    val versionId: String?,
+    val versionId: String?
 )

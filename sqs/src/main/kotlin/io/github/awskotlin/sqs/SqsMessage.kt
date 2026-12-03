@@ -14,5 +14,5 @@ data class SqsMessage<T>(
     val receiptHandle: String,
     val body: String,
     val attributes: Map<String, String>,
-    val messageAttributes: Map<String, MessageAttributeValue>,
+    val messageAttributes: Map<String, MessageAttributeValue>
 )

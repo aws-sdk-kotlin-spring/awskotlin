@@ -8,5 +8,5 @@ data class DeleteObjectsResult(
     /** The objects that were deleted successfully. */
     val deleted: List<DeletedObject>,
     /** The objects that could not be deleted, each with the modeled failure. */
-    val errors: List<DeleteError>,
+    val errors: List<DeleteError>
 )

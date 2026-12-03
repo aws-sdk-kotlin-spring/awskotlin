@@ -14,7 +14,7 @@ import aws.smithy.kotlin.runtime.time.toJvmInstant
 class DeleteSecretSpec internal constructor(
     private val client: SecretsManagerClient,
     private val secretId: String,
-    private val forceDeleteWithoutRecovery: Boolean,
+    private val forceDeleteWithoutRecovery: Boolean
 ) {
     private var recoveryWindowInDays: Int? = null
 
@@ -36,7 +36,7 @@ class DeleteSecretSpec internal constructor(
         return DeleteSecretResult(
             arn = response.arn,
             name = response.name,
-            deletionDate = response.deletionDate?.toJvmInstant(),
+            deletionDate = response.deletionDate?.toJvmInstant()
         )
     }
 }

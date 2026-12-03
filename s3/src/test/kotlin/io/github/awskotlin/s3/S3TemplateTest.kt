@@ -295,7 +295,7 @@ class S3TemplateTest {
                         SdkDeletedObject {
                             key = "b.txt"
                             versionId = "v1"
-                        },
+                        }
                     )
                 errors =
                     listOf(
@@ -303,7 +303,7 @@ class S3TemplateTest {
                             key = "c.txt"
                             code = "AccessDenied"
                             message = "nope"
-                        },
+                        }
                     )
             }
 
@@ -314,7 +314,7 @@ class S3TemplateTest {
         result.deleted shouldBe
             listOf(
                 DeletedObject(key = "a.txt", versionId = null, deleteMarker = false, deleteMarkerVersionId = null),
-                DeletedObject(key = "b.txt", versionId = "v1", deleteMarker = false, deleteMarkerVersionId = null),
+                DeletedObject(key = "b.txt", versionId = "v1", deleteMarker = false, deleteMarkerVersionId = null)
             )
         result.errors shouldBe
             listOf(
@@ -322,8 +322,8 @@ class S3TemplateTest {
                     key = "c.txt",
                     versionId = null,
                     code = "AccessDenied",
-                    message = "nope",
-                ),
+                    message = "nope"
+                )
             )
     }
 

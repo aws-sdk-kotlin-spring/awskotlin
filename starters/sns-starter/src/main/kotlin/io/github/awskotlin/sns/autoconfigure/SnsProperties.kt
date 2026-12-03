@@ -9,4 +9,4 @@ import org.springframework.boot.context.properties.ConfigurationProperties
  * SDK default chains.
  */
 @ConfigurationProperties(prefix = "awskotlin.sns")
-data class SnsProperties(val enabled: Boolean = true, val endpoint: String? = null, val region: String? = null,)
+data class SnsProperties(val enabled: Boolean = true, val endpoint: String? = null, val region: String? = null)

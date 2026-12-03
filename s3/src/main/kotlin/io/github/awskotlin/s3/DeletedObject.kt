@@ -9,5 +9,5 @@ data class DeletedObject(
     /** `true` when a delete marker was created. */
     val deleteMarker: Boolean,
     /** The version id of the delete marker, when one was created. */
-    val deleteMarkerVersionId: String?,
+    val deleteMarkerVersionId: String?
 )

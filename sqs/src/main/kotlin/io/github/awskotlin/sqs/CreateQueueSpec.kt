@@ -14,7 +14,7 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  * Creation is idempotent when the queue already exists with identical attributes.
  * SDK errors are mapped to typed template errors with the original cause preserved.
  */
-class CreateQueueSpec internal constructor(private val client: SqsClient, private val queueName: String,) {
+class CreateQueueSpec internal constructor(private val client: SqsClient, private val queueName: String) {
     private var attributes: Map<QueueAttributeName, String>? = null
     private var tags: Map<String, String>? = null
 
@@ -42,7 +42,7 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to create queue on $queueName",
-                e,
+                e
             )
         }
         return CreateQueueResult(
@@ -50,7 +50,7 @@ class CreateQueueSpec internal constructor(private val client: SqsClient, privat
             response.queueUrl
                 ?: throw SqsClientException(
                     SqsClientException.Code.RESPONSE,
-                    "CreateQueue returned no queue URL for $queueName",
+                    "CreateQueue returned no queue URL for $queueName"
                 )
         )
     }

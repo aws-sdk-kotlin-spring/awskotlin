@@ -6,7 +6,7 @@ package io.github.awskotlin.secretsmanager
  * [code] identifies the failure for programmatic handling; [message] and [cause] are for
  * diagnostics.
  */
-class SecretsManagerClientException(val code: Code, message: String, cause: Throwable? = null,) :
+class SecretsManagerClientException(val code: Code, message: String, cause: Throwable? = null) :
     RuntimeException(message, cause) {
     /** Stable failure codes for [SecretsManagerClientException]. */
     enum class Code {
@@ -14,6 +14,6 @@ class SecretsManagerClientException(val code: Code, message: String, cause: Thro
         RESPONSE,
 
         /** Wrapped SDK or related operation failure. */
-        OPERATION,
+        OPERATION
     }
 }

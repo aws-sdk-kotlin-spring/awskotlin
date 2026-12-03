@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Bean
     prefix = "awskotlin",
     name = ["enabled", "s3.enabled"],
     havingValue = "true",
-    matchIfMissing = true,
+    matchIfMissing = true
 )
 @EnableConfigurationProperties(S3Properties::class)
 class S3AutoConfiguration {
@@ -35,7 +35,7 @@ class S3AutoConfiguration {
     fun s3Client(
         properties: AwsKotlinProperties,
         s3Properties: S3Properties,
-        credentialsProvider: CredentialsProvider,
+        credentialsProvider: CredentialsProvider
     ): S3Client {
         val endpoint = s3Properties.endpoint ?: properties.endpoint
         return S3Client {

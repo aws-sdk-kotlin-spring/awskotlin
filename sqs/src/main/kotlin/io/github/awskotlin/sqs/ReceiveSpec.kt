@@ -31,7 +31,7 @@ class ReceiveSpec<T : Any> internal constructor(
     private val converter: SqsMessageConverter,
     private val queueResolver: SqsQueueResolver,
     private val queueNameOrUrl: String,
-    private val targetType: Class<T>,
+    private val targetType: Class<T>
 ) {
     private var timeout: Duration = 10.seconds
     private var acknowledgement: SqsAcknowledgementMode = SqsAcknowledgementMode.AUTO
@@ -87,13 +87,13 @@ class ReceiveSpec<T : Any> internal constructor(
         if (timeout.isNegative()) {
             throw SqsClientException(
                 SqsClientException.Code.VALIDATION,
-                "timeout must not be negative, got $timeout",
+                "timeout must not be negative, got $timeout"
             )
         }
         if (count !in 1..10) {
             throw SqsClientException(
                 SqsClientException.Code.VALIDATION,
-                "maxMessages must be between 1 and 10, got $count",
+                "maxMessages must be between 1 and 10, got $count"
             )
         }
         val waitTimeSeconds = timeout.inWholeSeconds.coerceIn(0, MAX_WAIT_TIME_SECONDS).toInt()
@@ -113,7 +113,7 @@ class ReceiveSpec<T : Any> internal constructor(
             throw SqsClientException(
                 SqsClientException.Code.OPERATION,
                 "Failed to receive message on $queueNameOrUrl",
-                e,
+                e
             )
         }
         // Convert all messages before any delete: with the FAIL policy a conversion failure
@@ -133,7 +133,7 @@ class ReceiveSpec<T : Any> internal constructor(
                 receiptHandle = message.receiptHandle ?: "",
                 body = body,
                 attributes = message.attributes?.mapKeys { it.key.value } ?: emptyMap(),
-                messageAttributes = message.messageAttributes ?: emptyMap(),
+                messageAttributes = message.messageAttributes ?: emptyMap()
             )
         }
         if (acknowledgement == SqsAcknowledgementMode.AUTO) {

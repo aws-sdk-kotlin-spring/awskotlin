@@ -122,10 +122,28 @@ class S3AutoConfigurationTest {
             context.getBeanNamesForType(S3Template::class.java).size shouldBe 1
         }
     }
+
+    @Test
+    fun `S3ClientCustomizer is applied to the auto-configured client`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "awskotlin.access-key-id=test-access-key",
+            "awskotlin.secret-access-key=test-secret-key"
+        ).withUserConfiguration(S3ClientCustomizerConfiguration::class.java).run { context ->
+            context.getBean(S3Client::class.java).config.applicationId shouldBe "s3-customizer-test"
+        }
+    }
 }
 
 @Configuration(proxyBeanMethods = false)
 class UserS3ClientConfiguration {
     @Bean
     fun userS3Client(): S3Client = mockk()
+}
+
+@Configuration(proxyBeanMethods = false)
+class S3ClientCustomizerConfiguration {
+    @Bean
+    fun s3ClientCustomizer(): S3ClientCustomizer =
+        S3ClientCustomizer { builder -> builder.applicationId = "s3-customizer-test" }
 }

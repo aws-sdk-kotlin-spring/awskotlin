@@ -96,6 +96,17 @@ class SqsAutoConfigurationTest {
     }
 
     @Test
+    fun `SqsClientCustomizer is applied to the auto-configured client`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "awskotlin.access-key-id=test-access-key",
+            "awskotlin.secret-access-key=test-secret-key"
+        ).withUserConfiguration(SqsClientCustomizerConfiguration::class.java).run { context ->
+            context.getBean(SqsClient::class.java).config.applicationId shouldBe "sqs-customizer-test"
+        }
+    }
+
+    @Test
     fun `user SqsMessageConverter bean wins`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
@@ -327,6 +338,13 @@ class JsonMapperConfiguration {
 class UserSqsClientConfiguration {
     @Bean
     fun userSqsClient(): SqsClient = mockk(relaxed = true)
+}
+
+@Configuration(proxyBeanMethods = false)
+class SqsClientCustomizerConfiguration {
+    @Bean
+    fun sqsClientCustomizer(): SqsClientCustomizer =
+        SqsClientCustomizer { builder -> builder.applicationId = "sqs-customizer-test" }
 }
 
 @Configuration(proxyBeanMethods = false)

@@ -1,7 +1,6 @@
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.kotlinPluginSerialization)
-    `java-library`
+    id("awskotlin.kotlin-library")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 base { archivesName.set("awskotlin-sqs") }

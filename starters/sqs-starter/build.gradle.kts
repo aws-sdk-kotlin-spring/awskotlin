@@ -1,6 +1,5 @@
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    `java-library`
+    id("awskotlin.kotlin-library")
 }
 
 base { archivesName.set("awskotlin-sqs-spring-boot-starter") }

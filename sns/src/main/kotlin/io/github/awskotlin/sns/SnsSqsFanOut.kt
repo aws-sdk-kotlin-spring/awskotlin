@@ -27,7 +27,7 @@ class SnsSqsFanOutResult(val topicArn: String, val queueUrl: String, val queueAr
  * policy is overwritten. The policy grants `sqs:SendMessage` to `sns.amazonaws.com` scoped to
  * this topic via an `aws:SourceArn` condition.
  */
-suspend fun initializeSnsSqsFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: SnsSqsFanOut): SnsSqsFanOutResult {
+suspend fun initializeSnsSqsFanOut(sns: SnsOperations, sqsClient: SqsClient, fanOut: SnsSqsFanOut): SnsSqsFanOutResult {
     val topicArn = sns.createTopic(fanOut.topic)
     val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
         ?: throw SnsClientException(

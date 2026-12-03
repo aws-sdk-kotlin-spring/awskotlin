@@ -5,6 +5,8 @@ import aws.sdk.kotlin.services.sns.model.CreateTopicRequest
 import aws.sdk.kotlin.services.sns.model.CreateTopicResponse
 import aws.sdk.kotlin.services.sns.model.DeleteTopicRequest
 import aws.sdk.kotlin.services.sns.model.DeleteTopicResponse
+import aws.sdk.kotlin.services.sns.model.GetTopicAttributesRequest
+import aws.sdk.kotlin.services.sns.model.GetTopicAttributesResponse
 import aws.sdk.kotlin.services.sns.model.ListTopicsRequest
 import aws.sdk.kotlin.services.sns.model.ListTopicsResponse
 import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
@@ -79,6 +81,82 @@ class SnsTemplateTest {
 
         request.captured.messageStructure shouldBe "json"
         request.captured.messageAttributes shouldBe attributes
+    }
+
+    @Test
+    fun `publish with FIFO ids sets them on the request`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns
+            PublishResponse {
+                messageId = "msg-fifo"
+                sequenceNumber = "1"
+            }
+
+        val result =
+            template.topic(topicArn).publish("hello") {
+                messageGroupId("orders")
+                messageDeduplicationId("dedupe-1")
+            }
+
+        result shouldBe PublishResult(messageId = "msg-fifo", sequenceNumber = "1")
+        request.captured.messageGroupId shouldBe "orders"
+        request.captured.messageDeduplicationId shouldBe "dedupe-1"
+    }
+
+    @Test
+    fun `publish notification DTO maps fields onto the request`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-dto" }
+        val attributes =
+            mapOf(
+                "eventType" to
+                    MessageAttributeValue {
+                        dataType = "String"
+                        stringValue = "order.created"
+                    }
+            )
+
+        template.topic(topicArn).publish(
+            PublishNotification(
+                message = "hello",
+                subject = "greeting",
+                messageGroupId = "orders",
+                messageDeduplicationId = "dedupe-1",
+                messageAttributes = attributes,
+                messageStructure = "json"
+            )
+        )
+
+        request.captured.message shouldBe "hello"
+        request.captured.subject shouldBe "greeting"
+        request.captured.messageGroupId shouldBe "orders"
+        request.captured.messageDeduplicationId shouldBe "dedupe-1"
+        request.captured.messageAttributes shouldBe attributes
+        request.captured.messageStructure shouldBe "json"
+    }
+
+    @Test
+    fun `exists returns true when getTopicAttributes succeeds`() = runTest {
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } returns
+            GetTopicAttributesResponse { }
+
+        template.topic(topicArn).exists() shouldBe true
+    }
+
+    @Test
+    fun `exists returns false when topic name cannot be resolved`() = runTest {
+        coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
+
+        template.topic("missing").exists() shouldBe false
+        coVerify(exactly = 0) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
+    }
+
+    @Test
+    fun `exists returns false when getTopicAttributes throws NotFoundException`() = runTest {
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws
+            NotFoundException { message = "gone" }
+
+        template.topic(topicArn).exists() shouldBe false
     }
 
     @Test

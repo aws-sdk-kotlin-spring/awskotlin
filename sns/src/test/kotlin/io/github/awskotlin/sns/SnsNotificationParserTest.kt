@@ -6,8 +6,12 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Test
+
+@Serializable
+private data class OrderPayload(val orderId: Int)
 
 class SnsNotificationParserTest {
     private val topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic"
@@ -46,6 +50,8 @@ class SnsNotificationParserTest {
                 unsubscribeUrl = "https://sns.us-east-1.amazonaws.com/?Action=Unsubscribe"
             )
         notification.token.shouldBeNull()
+        notification.sequenceNumber.shouldBeNull()
+        notification.messageAttributes shouldBe emptyMap()
     }
 
     @Test
@@ -100,8 +106,7 @@ class SnsNotificationParserTest {
               "MessageId": "msg-4",
               "TopicArn": "$topicArn",
               "Message": "payload",
-              "SomethingNew": {"nested": true},
-              "MessageAttributes": {"key": {"Type": "String", "Value": "v"}}
+              "SomethingNew": {"nested": true}
             }
             """.trimIndent()
 
@@ -109,6 +114,69 @@ class SnsNotificationParserTest {
 
         notification.message shouldBe "payload"
         notification.subject.shouldBeNull()
+        notification.messageAttributes shouldBe emptyMap()
+    }
+
+    @Test
+    fun `parse MessageAttributes and SequenceNumber`() {
+        val body =
+            """
+            {
+              "Type": "Notification",
+              "MessageId": "msg-attrs",
+              "TopicArn": "$topicArn",
+              "Message": "{\"orderId\":42}",
+              "SequenceNumber": "100",
+              "MessageAttributes": {
+                "eventType": {"Type": "String", "Value": "order.created"},
+                "count": {"Type": "Number", "Value": "3"}
+              }
+            }
+            """.trimIndent()
+
+        val notification = SnsNotificationParser.parse(body)
+
+        notification.sequenceNumber shouldBe "100"
+        notification.messageAttributes shouldBe
+            mapOf(
+                "eventType" to SnsNotificationMessageAttribute("String", "order.created"),
+                "count" to SnsNotificationMessageAttribute("Number", "3")
+            )
+    }
+
+    @Test
+    fun `decodeMessage deserializes JSON payload`() {
+        val body =
+            """
+            {
+              "Type": "Notification",
+              "MessageId": "msg-json",
+              "TopicArn": "$topicArn",
+              "Message": "{\"orderId\":7}"
+            }
+            """.trimIndent()
+
+        val order = SnsNotificationParser.parse(body).decodeMessage<OrderPayload>()
+        order.orderId shouldBe 7
+    }
+
+    @Test
+    fun `decodeMessage failure throws CONVERSION`() {
+        val body =
+            """
+            {
+              "Type": "Notification",
+              "MessageId": "msg-bad",
+              "TopicArn": "$topicArn",
+              "Message": "not-json"
+            }
+            """.trimIndent()
+
+        val thrown =
+            shouldThrow<SnsClientException> {
+                SnsNotificationParser.parse(body).decodeMessage<OrderPayload>()
+            }
+        thrown.code shouldBe SnsClientException.Code.CONVERSION
     }
 
     @Test

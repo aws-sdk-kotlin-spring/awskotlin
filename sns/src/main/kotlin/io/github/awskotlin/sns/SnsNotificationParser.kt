@@ -5,14 +5,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Parses the SNS JSON notification envelope delivered to subscribers.
  *
  * Typical use is SNS -> SQS fan-out: subscribe a queue with
- * `subscribe("sqs", queueArn).rawMessageDelivery(false).execute()`
- * (see [SubscribeSpec.rawMessageDelivery]), receive the envelope as a String in an SQS
- * listener, and call [parse] to obtain an [SnsNotification].
+ * `subscribe("sqs", queueArn, rawMessageDelivery = false)`,
+ * receive the envelope as a String in an SQS listener, and call [parse] to obtain an
+ * [SnsNotification].
  *
  * Unknown envelope fields are ignored. A missing or unknown `Type`, or a missing required
  * `MessageId`, `TopicArn` or `Message` field, raises [SnsClientException] with
@@ -61,8 +63,45 @@ object SnsNotificationParser {
             signature = optionalText(root, "Signature"),
             signingCertUrl = optionalText(root, "SigningCertURL"),
             unsubscribeUrl = optionalText(root, "UnsubscribeURL"),
-            token = optionalText(root, "Token")
+            token = optionalText(root, "Token"),
+            sequenceNumber = optionalText(root, "SequenceNumber"),
+            messageAttributes = parseMessageAttributes(root)
         )
+    }
+
+    private fun parseMessageAttributes(root: JsonObject): Map<String, SnsNotificationMessageAttribute> {
+        val element = root["MessageAttributes"] ?: return emptyMap()
+        if (element !is JsonObject) {
+            throw SnsClientException(
+                SnsClientException.Code.PARSE,
+                "SNS notification MessageAttributes must be a JSON object"
+            )
+        }
+        return element.mapValues { (name, value) ->
+            val attr =
+                try {
+                    value.jsonObject
+                } catch (e: IllegalArgumentException) {
+                    throw SnsClientException(
+                        SnsClientException.Code.PARSE,
+                        "SNS notification MessageAttributes['$name'] must be a JSON object",
+                        e
+                    )
+                }
+            val type =
+                attr["Type"]?.jsonPrimitive?.contentOrNull
+                    ?: throw SnsClientException(
+                        SnsClientException.Code.PARSE,
+                        "SNS notification MessageAttributes['$name'] is missing string field 'Type'"
+                    )
+            val attrValue =
+                attr["Value"]?.jsonPrimitive?.contentOrNull
+                    ?: throw SnsClientException(
+                        SnsClientException.Code.PARSE,
+                        "SNS notification MessageAttributes['$name'] is missing string field 'Value'"
+                    )
+            SnsNotificationMessageAttribute(type = type, value = attrValue)
+        }
     }
 
     private fun requiredText(root: JsonObject, field: String): String {

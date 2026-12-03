@@ -1,5 +1,6 @@
 plugins {
     id("awskotlin.kotlin-library")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 

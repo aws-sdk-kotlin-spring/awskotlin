@@ -8,8 +8,8 @@ import aws.smithy.kotlin.runtime.time.toJvmInstant
  * Configuration receiver for [SecretOperations.delete]. The commonly-used
  * forceDeleteWithoutRecovery option is a direct parameter on [SecretOperations.delete];
  * the remaining options are set by calling the option methods inside the delete
- * configuration lambda. The internal terminal [execute] sends the request and propagates
- * SDK exceptions unchanged.
+ * configuration lambda. The internal terminal [execute] maps modeled SDK errors to
+ * [SecretsManagerClientException].
  */
 class DeleteSecretSpec internal constructor(
     private val client: SecretsManagerClient,
@@ -27,13 +27,16 @@ class DeleteSecretSpec internal constructor(
     }
 
     /** Deletes the secret with the configured options. */
-    internal suspend fun execute(): DeleteSecretResult {
+    internal suspend fun execute(): DeleteSecretResult = mapSecretsManagerErrors(
+        notFoundMessage = "Secret not found: $secretId",
+        operationMessage = "Failed to delete secret $secretId"
+    ) {
         val response = client.deleteSecret {
             secretId = this@DeleteSecretSpec.secretId
             this.forceDeleteWithoutRecovery = this@DeleteSecretSpec.forceDeleteWithoutRecovery
             this.recoveryWindowInDays = this@DeleteSecretSpec.recoveryWindowInDays?.toLong()
         }
-        return DeleteSecretResult(
+        DeleteSecretResult(
             arn = response.arn,
             name = response.name,
             deletionDate = response.deletionDate?.toJvmInstant()

@@ -9,7 +9,7 @@ import aws.smithy.kotlin.runtime.content.ByteStream
  * Configuration receiver for [ObjectOperations.put]. The commonly-used content type is a
  * direct parameter on [ObjectOperations.put]; the remaining options are set by calling
  * the option methods inside the put configuration lambda. The internal terminal
- * [execute] performs the request. SDK exceptions propagate unchanged.
+ * [execute] performs the request. Modeled SDK errors are mapped to [S3ClientException].
  */
 class PutObjectSpec internal constructor(
     private val client: S3Client,
@@ -32,7 +32,10 @@ class PutObjectSpec internal constructor(
     }
 
     /** Uploads the object with the configured options. */
-    internal suspend fun execute(): PutObjectResult {
+    internal suspend fun execute(): PutObjectResult = mapS3Errors(
+        notFoundMessage = "Bucket or object not found: s3://$bucket/$key",
+        operationMessage = "Failed to put object s3://$bucket/$key"
+    ) {
         val response = client.putObject {
             bucket = this@PutObjectSpec.bucket
             key = this@PutObjectSpec.key
@@ -41,7 +44,7 @@ class PutObjectSpec internal constructor(
             this.metadata = this@PutObjectSpec.metadata
             this.storageClass = this@PutObjectSpec.storageClass
         }
-        return PutObjectResult(
+        PutObjectResult(
             eTag = response.eTag,
             versionId = response.versionId
         )

@@ -11,7 +11,7 @@ import aws.sdk.kotlin.services.s3.model.Object as S3Object
  *
  * The frequently-used prefix is a direct parameter on [BucketOperations.list]; the
  * less-common options accumulate fluently. [page] executes a single request; [flow] follows
- * continuation tokens automatically. SDK exceptions propagate unchanged.
+ * continuation tokens automatically. Modeled SDK errors are mapped to [S3ClientException].
  */
 class ListObjectsSpec internal constructor(
     private val client: S3Client,
@@ -52,7 +52,10 @@ class ListObjectsSpec internal constructor(
         } while (token != null)
     }
 
-    private suspend fun fetch(token: String?): S3Page {
+    private suspend fun fetch(token: String?): S3Page = mapS3Errors(
+        notFoundMessage = "Bucket not found: $bucket",
+        operationMessage = "Failed to list objects in bucket $bucket"
+    ) {
         val response = client.listObjectsV2 {
             bucket = this@ListObjectsSpec.bucket
             this.prefix = this@ListObjectsSpec.prefix
@@ -61,7 +64,7 @@ class ListObjectsSpec internal constructor(
             this.continuationToken = token ?: this@ListObjectsSpec.continuationToken
             this.startAfter = this@ListObjectsSpec.startAfter
         }
-        return S3Page(
+        S3Page(
             contents = response.contents.orEmpty(),
             commonPrefixes = response.commonPrefixes.orEmpty().mapNotNull { it.prefix },
             nextContinuationToken = response.nextContinuationToken,

@@ -7,7 +7,7 @@ import aws.sdk.kotlin.services.secretsmanager.createSecret
  * Configuration receiver for [SecretOperations.create]. The commonly-used description is
  * a direct parameter on [SecretOperations.create]; the remaining options are set by
  * calling the option methods inside the create configuration lambda. The internal
- * terminal [execute] sends the request and propagates SDK exceptions unchanged.
+ * terminal [execute] maps modeled SDK errors to [SecretsManagerClientException].
  */
 class CreateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
@@ -31,9 +31,13 @@ class CreateSecretSpec internal constructor(
     /**
      * Creates the secret with the configured options.
      *
-     * @throws SecretsManagerClientException if the create response carries no ARN or name.
+     * @throws SecretsManagerClientException if the create response carries no ARN or name,
+     * or when the SDK reports a modeled failure.
      */
-    internal suspend fun execute(): CreateSecretResult {
+    internal suspend fun execute(): CreateSecretResult = mapSecretsManagerErrors(
+        notFoundMessage = "Secret not found: $secretId",
+        operationMessage = "Failed to create secret $secretId"
+    ) {
         val response = client.createSecret {
             name = this@CreateSecretSpec.secretId
             secretString = secretValue
@@ -42,7 +46,7 @@ class CreateSecretSpec internal constructor(
             this.kmsKeyId = this@CreateSecretSpec.kmsKeyId
             this.forceOverwriteReplicaSecret = this@CreateSecretSpec.forceOverwriteReplicaSecret
         }
-        return CreateSecretResult(
+        CreateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
                 "CreateSecret returned no ARN for $secretId"

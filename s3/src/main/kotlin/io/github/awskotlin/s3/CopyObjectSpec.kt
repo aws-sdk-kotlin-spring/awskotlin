@@ -8,7 +8,7 @@ import aws.smithy.kotlin.runtime.time.toJvmInstant
 /**
  * Configuration receiver for [ObjectOperations.copyTo]. Options are set by calling the
  * option methods inside the copy configuration lambda; the internal terminal [execute]
- * performs the request. SDK exceptions propagate unchanged.
+ * performs the request. Modeled SDK errors are mapped to [S3ClientException].
  *
  * The copy source is sent as `bucket/key`; keys that need URL encoding require the raw
  * `S3Client` instead.
@@ -33,7 +33,10 @@ class CopyObjectSpec internal constructor(
     }
 
     /** Copies the object with the configured options. */
-    internal suspend fun execute(): CopyObjectResult {
+    internal suspend fun execute(): CopyObjectResult = mapS3Errors(
+        notFoundMessage = "Object not found: s3://$bucket/$sourceKey",
+        operationMessage = "Failed to copy s3://$bucket/$sourceKey to s3://$bucket/$destinationKey"
+    ) {
         val response = client.copyObject {
             bucket = this@CopyObjectSpec.bucket
             key = this@CopyObjectSpec.destinationKey
@@ -41,7 +44,7 @@ class CopyObjectSpec internal constructor(
             this.storageClass = this@CopyObjectSpec.storageClass
             this.metadata = this@CopyObjectSpec.metadata
         }
-        return CopyObjectResult(
+        CopyObjectResult(
             lastModified = response.copyObjectResult?.lastModified?.toJvmInstant(),
             eTag = response.copyObjectResult?.eTag,
             versionId = response.versionId

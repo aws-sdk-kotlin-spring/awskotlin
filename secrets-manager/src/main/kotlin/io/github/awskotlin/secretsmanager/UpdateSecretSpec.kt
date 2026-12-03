@@ -7,7 +7,7 @@ import aws.sdk.kotlin.services.secretsmanager.updateSecret
  * Configuration receiver for [SecretOperations.update]. The commonly-used description is
  * a direct parameter on [SecretOperations.update]; the remaining options are set by
  * calling the option methods inside the update configuration lambda. The internal
- * terminal [execute] sends the request and propagates SDK exceptions unchanged.
+ * terminal [execute] maps modeled SDK errors to [SecretsManagerClientException].
  */
 class UpdateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
@@ -25,9 +25,13 @@ class UpdateSecretSpec internal constructor(
     /**
      * Updates the secret with the configured options.
      *
-     * @throws SecretsManagerClientException if the update response carries no ARN or name.
+     * @throws SecretsManagerClientException if the update response carries no ARN or name,
+     * or when the SDK reports a modeled failure.
      */
-    internal suspend fun execute(): UpdateSecretResult {
+    internal suspend fun execute(): UpdateSecretResult = mapSecretsManagerErrors(
+        notFoundMessage = "Secret not found: $secretId",
+        operationMessage = "Failed to update secret $secretId"
+    ) {
         val response = client.updateSecret {
             secretId = this@UpdateSecretSpec.secretId
             secretString = secretValue
@@ -35,7 +39,7 @@ class UpdateSecretSpec internal constructor(
             this.description = this@UpdateSecretSpec.description
             this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
         }
-        return UpdateSecretResult(
+        UpdateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(
                 SecretsManagerClientException.Code.RESPONSE,
                 "UpdateSecret returned no ARN for $secretId"

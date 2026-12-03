@@ -21,6 +21,7 @@ import aws.sdk.kotlin.services.s3.model.HeadObjectRequest
 import aws.sdk.kotlin.services.s3.model.HeadObjectResponse
 import aws.sdk.kotlin.services.s3.model.ListObjectsV2Request
 import aws.sdk.kotlin.services.s3.model.ListObjectsV2Response
+import aws.sdk.kotlin.services.s3.model.NoSuchKey
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.PutObjectRequest
 import aws.sdk.kotlin.services.s3.model.PutObjectResponse
@@ -69,12 +70,13 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `bucket exists propagates other SDK exceptions`() = runTest {
+    fun `bucket exists wraps other SDK exceptions as S3ClientException OPERATION`() = runTest {
         val failure = SdkS3Exception("access denied")
         coEvery { client.headBucket(any<HeadBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<SdkS3Exception> { template.bucket("test-bucket").exists() }
-        thrown shouldBe failure
+        val thrown = shouldThrow<S3ClientException> { template.bucket("test-bucket").exists() }
+        thrown.code shouldBe S3ClientException.Code.OPERATION
+        thrown.cause shouldBe failure
     }
 
     @Test
@@ -100,21 +102,35 @@ class S3TemplateTest {
     }
 
     @Test
-    fun `create propagates BucketAlreadyOwnedByYou unchanged`() = runTest {
+    fun `create wraps BucketAlreadyOwnedByYou as S3ClientException OPERATION`() = runTest {
         val failure = BucketAlreadyOwnedByYou { }
         coEvery { client.createBucket(any<CreateBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<BucketAlreadyOwnedByYou> { template.bucket("test-bucket").create() }
-        thrown shouldBe failure
+        val thrown = shouldThrow<S3ClientException> { template.bucket("test-bucket").create() }
+        thrown.code shouldBe S3ClientException.Code.OPERATION
+        thrown.cause shouldBe failure
     }
 
     @Test
-    fun `create propagates BucketAlreadyExists unchanged`() = runTest {
+    fun `create wraps BucketAlreadyExists as S3ClientException OPERATION`() = runTest {
         val failure = BucketAlreadyExists { }
         coEvery { client.createBucket(any<CreateBucketRequest>()) } throws failure
 
-        val thrown = shouldThrow<BucketAlreadyExists> { template.bucket("test-bucket").create() }
-        thrown shouldBe failure
+        val thrown = shouldThrow<S3ClientException> { template.bucket("test-bucket").create() }
+        thrown.code shouldBe S3ClientException.Code.OPERATION
+        thrown.cause shouldBe failure
+    }
+
+    @Test
+    fun `get wraps NoSuchKey as S3ClientException NOT_FOUND`() = runTest {
+        val failure = NoSuchKey { }
+        coEvery {
+            client.getObject(any<GetObjectRequest>(), any<suspend (GetObjectResponse) -> ByteArray?>())
+        } throws failure
+
+        val thrown = shouldThrow<S3ClientException> { template.bucket("test-bucket").key("missing.txt").bytes() }
+        thrown.code shouldBe S3ClientException.Code.NOT_FOUND
+        thrown.cause shouldBe failure
     }
 
     @Test

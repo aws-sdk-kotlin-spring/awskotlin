@@ -1,15 +1,15 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.deleteTopic
 
 /**
- * Topic-scoped SNS operations. Created via [SnsTemplate.topic].
+ * Topic-scoped SNS operations for runtime publish / subscribe. Created via [SnsTemplate.topic].
  *
- * The topic selector (name or ARN) is resolved lazily on the first terminal.
- * [publish] and [subscribe] are direct suspend terminals that accept an optional
- * trailing configuration lambda for rich options. All operations propagate SDK
- * exceptions unchanged; an unresolvable topic name throws [SnsClientException] with
+ * Topic create / exists / delete live on [SnsTemplate.createTopic],
+ * [SnsTemplate.topicExists], and [SnsTemplate.deleteTopic].
+ *
+ * The topic selector (name or ARN) is resolved lazily on the first terminal that needs an
+ * ARN. An unresolvable topic name throws [SnsClientException] with
  * [SnsClientException.Code.NOT_FOUND].
  */
 class TopicOperations internal constructor(
@@ -44,10 +44,4 @@ class TopicOperations internal constructor(
     ): String = SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint, rawMessageDelivery)
         .apply(configure)
         .execute()
-
-    /** Deletes the topic. */
-    suspend fun delete() {
-        val topicArn = topicResolver.resolve(topicNameOrArn)
-        client.deleteTopic { this.topicArn = topicArn }
-    }
 }

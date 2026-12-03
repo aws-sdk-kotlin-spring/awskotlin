@@ -24,6 +24,15 @@ class SnsTopicResolver(private val client: SnsClient) {
         }
     }
 
+    /**
+     * Drops any cached ARN for [topicNameOrArn] so the next [resolve] re-queries SNS.
+     * Used when [SnsTemplate.topicExists] observes a modeled not-found after a stale hit.
+     */
+    suspend fun invalidate(topicNameOrArn: String) {
+        if (topicNameOrArn.startsWith("arn:")) return
+        mutex.withLock { cache.remove(topicNameOrArn) }
+    }
+
     private suspend fun search(name: String): String {
         var nextToken: String? = null
         do {

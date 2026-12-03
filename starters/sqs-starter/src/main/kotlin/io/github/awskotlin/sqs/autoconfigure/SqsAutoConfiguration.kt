@@ -27,6 +27,10 @@ import org.springframework.context.annotation.Bean
  * (both checked by the single property condition below). User-provided
  * [SqsClient]/[SqsMessageConverter]/[SqsQueueResolver]/[SqsTemplate]/
  * [SqsListenerAnnotationRegistrar] beans always win.
+ *
+ * The default [SqsMessageConverter] is [KotlinxSqsMessageConverter] unless Jackson
+ * auto-configuration already registered a converter (preferred-json-mapper is jackson
+ * and a `JsonMapper` bean exists). That Jackson config is ordered before this class.
  */
 @AutoConfiguration(after = [AwsKotlinAutoConfiguration::class])
 @ConditionalOnClass(SqsClient::class)

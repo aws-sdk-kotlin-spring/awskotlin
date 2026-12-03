@@ -3,6 +3,7 @@ package io.github.awskotlin.sqs.autoconfigure
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.sqs.SqsClient
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
+import io.github.awskotlin.sqs.JacksonSqsMessageConverter
 import io.github.awskotlin.sqs.KotlinxSqsMessageConverter
 import io.github.awskotlin.sqs.SqsMessageConverter
 import io.github.awskotlin.sqs.SqsQueueResolver
@@ -18,12 +19,18 @@ import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.kotlinModule
 import kotlin.time.Duration.Companion.seconds
 
 class SqsAutoConfigurationTest {
     private val runner =
         ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(AwsKotlinAutoConfiguration::class.java, SqsAutoConfiguration::class.java),
+            AutoConfigurations.of(
+                AwsKotlinAutoConfiguration::class.java,
+                SqsJacksonMessageConverterAutoConfiguration::class.java,
+                SqsAutoConfiguration::class.java,
+            ),
         )
 
     @Test
@@ -97,6 +104,60 @@ class SqsAutoConfigurationTest {
             val userBean = context.getBean("userSqsMessageConverter")
             context.getBean(SqsMessageConverter::class.java) shouldBeSameInstanceAs userBean
             context.getBeanNamesForType(SqsTemplate::class.java).size shouldBe 1
+        }
+    }
+
+    @Test
+    fun `JsonMapper bean with preferred jackson selects JacksonSqsMessageConverter`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+        ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
+            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
+            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+        }
+    }
+
+    @Test
+    fun `explicit preferred jackson with JsonMapper selects JacksonSqsMessageConverter`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "spring.http.converters.preferred-json-mapper=jackson",
+        ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
+            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+        }
+    }
+
+    @Test
+    fun `codecs preferred jackson with JsonMapper selects JacksonSqsMessageConverter`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "spring.http.codecs.preferred-json-mapper=jackson",
+        ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
+            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+        }
+    }
+
+    @Test
+    fun `non-jackson preferred mapper keeps KotlinxSqsMessageConverter despite JsonMapper`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "spring.http.converters.preferred-json-mapper=gson",
+        ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
+            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<KotlinxSqsMessageConverter>()
+        }
+    }
+
+    @Test
+    fun `user SqsMessageConverter bean wins over Jackson auto-config`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+        ).withUserConfiguration(
+            JsonMapperConfiguration::class.java,
+            UserSqsMessageConverterConfiguration::class.java,
+        ).run { context ->
+            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
+            val userBean = context.getBean("userSqsMessageConverter")
+            context.getBean(SqsMessageConverter::class.java) shouldBeSameInstanceAs userBean
         }
     }
 
@@ -252,6 +313,15 @@ class SqsAutoConfigurationTest {
         field.isAccessible = true
         return field.get(registrar) as SqsListenerConfig
     }
+}
+
+@Configuration(proxyBeanMethods = false)
+class JsonMapperConfiguration {
+    @Bean
+    fun jsonMapper(): JsonMapper =
+        JsonMapper.builder()
+            .addModule(kotlinModule())
+            .build()
 }
 
 @Configuration(proxyBeanMethods = false)

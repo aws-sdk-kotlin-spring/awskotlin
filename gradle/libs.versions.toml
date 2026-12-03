@@ -27,7 +27,7 @@ kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serializati
 # Spring (versions from spring-boot-dependencies BOM)
 springBootStarter = { module = "org.springframework.boot:spring-boot-starter" }
 
-# Jackson 3 (versions from spring-boot-dependencies BOM; unused until wired)
+# Jackson 3 (versions from spring-boot-dependencies BOM; optional SQS converter)
 jacksonDatabind = { module = "tools.jackson.core:jackson-databind" }
 jacksonModuleKotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
 

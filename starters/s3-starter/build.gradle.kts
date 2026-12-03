@@ -1,21 +1,7 @@
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.dependencyManagement)
-    alias(libs.plugins.kotlinter)
-    `java-library`
+    id("awskotlin.kotlin-library")
 }
 
-group = "io.github.awskotlin"
-
-base { archivesName.set("awskotlin-s3-spring-boot-starter") }
-
-repositories { mavenCentral() }
-
-dependencyManagement {
-    imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:${libs.versions.springboot.get()}")
-    }
-}
 
 dependencies {
     api(project(":s3"))
@@ -27,27 +13,3 @@ dependencies {
     testImplementation(libs.bundles.mockk)
     testRuntimeOnly(libs.junitPlatformLauncher)
 }
-
-kotlin { jvmToolchain(libs.versions.java.get().toInt()) }
-
-// ktlint 1.8.0 (applied by kotlinter) requires kotlin-compiler-embeddable 2.2.x.
-// Pin the compiler artifacts for the lint classpath only; compilation itself uses
-// the Kotlin version from the version catalog.
-configurations.named("ktlint") {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin" &&
-            requested.name in
-            setOf(
-                "kotlin-compiler-embeddable",
-                "kotlin-daemon-embeddable",
-                "kotlin-script-runtime",
-                "kotlin-build-tools-api",
-            )
-        ) {
-            useVersion("2.2.21")
-            because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4.x")
-        }
-    }
-}
-
-tasks.withType<Test> { useJUnitPlatform() }

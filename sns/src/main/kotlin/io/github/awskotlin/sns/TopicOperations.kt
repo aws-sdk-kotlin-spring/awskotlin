@@ -22,13 +22,6 @@ interface TopicOperations {
     suspend fun publish(message: String, subject: String? = null, configure: PublishSpec.() -> Unit = {}): PublishResult
 
     /**
-     * Publishes [notification], applying its subject, FIFO ids, attributes, and message
-     * structure. Additional options may still be set in [configure] (later values win for
-     * overlapping fields set again in the lambda).
-     */
-    suspend fun publish(notification: PublishNotification, configure: PublishSpec.() -> Unit = {}): PublishResult
-
-    /**
      * Subscribes [endpoint] using [protocol] (for example `email`, `sqs`, `https`); the
      * commonly-used [rawMessageDelivery] (SNS -> SQS fan-out) is a direct parameter, and
      * the remaining options are set by calling the option methods in the optional trailing
@@ -58,18 +51,6 @@ class DefaultTopicOperations internal constructor(
 ) : TopicOperations {
     override suspend fun publish(message: String, subject: String?, configure: PublishSpec.() -> Unit): PublishResult =
         PublishSpec(client, topicResolver, topicNameOrArn, message, subject).apply(configure).execute()
-
-    override suspend fun publish(notification: PublishNotification, configure: PublishSpec.() -> Unit): PublishResult =
-        PublishSpec(
-            client,
-            topicResolver,
-            topicNameOrArn,
-            notification.message,
-            notification.subject
-        ).apply {
-            applyNotification(notification)
-            configure()
-        }.execute()
 
     override suspend fun subscribe(
         protocol: String,

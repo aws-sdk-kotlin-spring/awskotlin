@@ -104,38 +104,6 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `publish notification DTO maps fields onto the request`() = runTest {
-        val request = slot<PublishRequest>()
-        coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-dto" }
-        val attributes =
-            mapOf(
-                "eventType" to
-                    MessageAttributeValue {
-                        dataType = "String"
-                        stringValue = "order.created"
-                    }
-            )
-
-        template.topic(topicArn).publish(
-            PublishNotification(
-                message = "hello",
-                subject = "greeting",
-                messageGroupId = "orders",
-                messageDeduplicationId = "dedupe-1",
-                messageAttributes = attributes,
-                messageStructure = "json"
-            )
-        )
-
-        request.captured.message shouldBe "hello"
-        request.captured.subject shouldBe "greeting"
-        request.captured.messageGroupId shouldBe "orders"
-        request.captured.messageDeduplicationId shouldBe "dedupe-1"
-        request.captured.messageAttributes shouldBe attributes
-        request.captured.messageStructure shouldBe "json"
-    }
-
-    @Test
     fun `exists returns true when getTopicAttributes succeeds`() = runTest {
         coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } returns
             GetTopicAttributesResponse { }

@@ -42,13 +42,6 @@ class PublishSpec internal constructor(
         this.messageDeduplicationId = messageDeduplicationId
     }
 
-    internal fun applyNotification(notification: PublishNotification) {
-        messageStructure = notification.messageStructure
-        messageAttributes = notification.messageAttributes.takeIf { it.isNotEmpty() }
-        messageGroupId = notification.messageGroupId
-        messageDeduplicationId = notification.messageDeduplicationId
-    }
-
     /** Publishes the message with the configured options. */
     internal suspend fun execute(): PublishResult {
         val topicArn = topicResolver.resolve(topicNameOrArn)

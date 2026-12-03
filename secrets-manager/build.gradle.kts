@@ -2,7 +2,6 @@ plugins {
     id("awskotlin.kotlin-library")
 }
 
-base { archivesName.set("awskotlin-secrets-manager") }
 
 dependencies {
     api(platform(libs.awsSdkKotlinBom))

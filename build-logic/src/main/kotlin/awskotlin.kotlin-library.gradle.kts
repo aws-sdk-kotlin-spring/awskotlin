@@ -1,10 +1,9 @@
 import com.adarshr.gradle.testlogger.theme.ThemeType
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.logging.LogLevel
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.testing.Test
-import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.gradle.plugins.signing.SigningExtension
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -17,6 +16,17 @@ plugins {
 }
 
 group = "io.github.awskotlin"
+
+base {
+    // Starters: :starters:s3-starter -> awskotlin-s3-spring-boot-starter
+    archivesName.convention(
+        if (path.startsWith(":starters:")) {
+            "awskotlin-${name.removeSuffix("-starter")}-spring-boot-starter"
+        } else {
+            "awskotlin-$name"
+        },
+    )
+}
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val springBootVersion = libs.findVersion("springboot").get().requiredVersion
@@ -40,27 +50,6 @@ kotlinter {
     ignoreLintFailures = false
     ignoreFormatFailures = true
     reporters = arrayOf("checkstyle", "plain")
-}
-
-// ktlint 1.8.0 needs kotlin-compiler-embeddable 2.2.x; pin lint classpath only.
-// afterEvaluate so the rule wins over Kotlin/Spring version alignment.
-afterEvaluate {
-    configurations.named("ktlint") {
-        resolutionStrategy.eachDependency {
-            if (requested.group == "org.jetbrains.kotlin" &&
-                requested.name in
-                setOf(
-                    "kotlin-compiler-embeddable",
-                    "kotlin-daemon-embeddable",
-                    "kotlin-script-runtime",
-                    "kotlin-build-tools-api",
-                )
-            ) {
-                useVersion("2.2.21")
-                because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4.x")
-            }
-        }
-    }
 }
 
 testlogger {
@@ -135,8 +124,25 @@ publishing {
     }
 }
 
-// archivesName is set in each module script after plugins {}, so bind publication id lazily.
 afterEvaluate {
+    // ktlint 1.8.0 needs kotlin-compiler-embeddable 2.2.x; pin after Kotlin/Spring alignment.
+    configurations.named("ktlint") {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin" &&
+                requested.name in
+                setOf(
+                    "kotlin-compiler-embeddable",
+                    "kotlin-daemon-embeddable",
+                    "kotlin-script-runtime",
+                    "kotlin-build-tools-api",
+                )
+            ) {
+                useVersion("2.2.21")
+                because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4.x")
+            }
+        }
+    }
+
     publishing.publications.named<MavenPublication>("maven") {
         artifactId = base.archivesName.get()
         pom.name.set(artifactId)
@@ -144,7 +150,7 @@ afterEvaluate {
 
     val signingKey = System.getenv("SIGNING_KEY")
     if (signingKey != null) {
-        extensions.configure<SigningExtension>("signing") {
+        signing {
             useInMemoryPgpKeys(signingKey, System.getenv("SIGNING_PASSWORD"))
             sign(publishing.publications["maven"])
         }

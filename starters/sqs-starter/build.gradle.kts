@@ -2,7 +2,6 @@ plugins {
     id("awskotlin.kotlin-library")
 }
 
-base { archivesName.set("awskotlin-sqs-spring-boot-starter") }
 
 dependencies {
     api(project(":sqs"))

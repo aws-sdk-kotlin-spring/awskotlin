@@ -2,7 +2,6 @@ plugins {
     id("awskotlin.kotlin-library")
 }
 
-base { archivesName.set("awskotlin-core") }
 
 dependencies {
     api(platform(libs.awsSdkKotlinBom))

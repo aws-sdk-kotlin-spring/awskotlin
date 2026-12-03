@@ -3,7 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-base { archivesName.set("awskotlin-sqs") }
 
 dependencies {
     api(platform(libs.awsSdkKotlinBom))

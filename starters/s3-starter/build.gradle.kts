@@ -2,7 +2,6 @@ plugins {
     id("awskotlin.kotlin-library")
 }
 
-base { archivesName.set("awskotlin-s3-spring-boot-starter") }
 
 dependencies {
     api(project(":s3"))

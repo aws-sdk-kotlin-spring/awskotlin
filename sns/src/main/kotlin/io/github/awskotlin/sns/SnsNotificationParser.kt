@@ -12,9 +12,10 @@ import kotlinx.serialization.json.jsonPrimitive
  * Parses the SNS JSON notification envelope delivered to subscribers.
  *
  * Typical use is SNS -> SQS fan-out: subscribe a queue with
- * `subscribe("sqs", queueArn, rawMessageDelivery = false)`,
- * receive the envelope as a String in an SQS listener, and call [parse] to obtain an
- * [SnsNotification].
+ * `subscribe("sqs", queueArn, rawMessageDelivery = false)`. With both starters on the
+ * classpath, `@SqsListener` methods can take [SnsNotification] directly (via
+ * [SnsNotificationSqsMessageConverter]); otherwise receive the body as a String and call
+ * [parse].
  *
  * Unknown envelope fields are ignored. A missing or unknown `Type`, or a missing required
  * `MessageId`, `TopicArn` or `Message` field, raises [SnsClientException] with

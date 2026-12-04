@@ -1,47 +1,21 @@
 package io.github.awskotlin.s3
 
 import aws.sdk.kotlin.services.s3.S3Client
-import aws.sdk.kotlin.services.s3.createBucket
 import aws.sdk.kotlin.services.s3.deleteObjects
-import aws.sdk.kotlin.services.s3.headBucket
-import aws.sdk.kotlin.services.s3.model.BucketLocationConstraint
-import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
 import aws.sdk.kotlin.services.s3.model.Delete
-import aws.sdk.kotlin.services.s3.model.NotFound
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
+import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
 
 /**
- * Bucket-scoped S3 operations. Created via [S3Template.bucket].
+ * Bucket-scoped S3 operations for runtime object I/O. Created via [S3Template.bucket].
+ *
+ * Bucket create / exists / delete live on [S3Template.createBucket],
+ * [S3Template.bucketExists], and [S3Template.deleteBucket].
+ *
+ * Modeled SDK errors are mapped to [S3ClientException] with the original cause preserved.
  */
 class BucketOperations internal constructor(private val client: S3Client, private val bucket: String) {
-    /**
-     * Returns `true` when the bucket exists and is accessible.
-     *
-     * Only [NotFound] (the SDK's modeled HeadBucket 404 error) maps to `false`;
-     * every other SDK exception propagates to the caller.
-     */
-    suspend fun exists(): Boolean = try {
-        client.headBucket { bucket = this@BucketOperations.bucket }
-        true
-    } catch (e: NotFound) {
-        false
-    }
-
-    /**
-     * Creates this bucket. When [locationConstraint] is unset the client's region applies
-     * (no `CreateBucketConfiguration` is sent, as required for `us-east-1`).
-     *
-     * Not idempotent: SDK exceptions such as `BucketAlreadyOwnedByYou` propagate unchanged.
-     */
-    suspend fun create(locationConstraint: BucketLocationConstraint? = null) {
-        client.createBucket {
-            bucket = this@BucketOperations.bucket
-            locationConstraint?.let {
-                createBucketConfiguration = CreateBucketConfiguration { this.locationConstraint = it }
-            }
-        }
-    }
-
     /**
      * Returns accumulating options for listing objects. The frequently-used [prefix] is a direct
      * parameter; further options accumulate on the spec. No request is made until
@@ -53,13 +27,27 @@ class BucketOperations internal constructor(private val client: S3Client, privat
      * Deletes the objects with the given [keys] in a single batch request.
      *
      * Partial failures are reported in [DeleteObjectsResult.errors] rather than thrown;
-     * SDK exceptions other than modeled partial failures propagate unchanged.
+     * request-level SDK failures are mapped to [S3ClientException].
      */
     suspend fun deleteObjects(keys: List<String>): DeleteObjectsResult {
-        val response = client.deleteObjects {
-            bucket = this@BucketOperations.bucket
-            delete = Delete {
-                objects = keys.map { key -> ObjectIdentifier { this.key = key } }
+        val response = try {
+            client.deleteObjects {
+                bucket = this@BucketOperations.bucket
+                delete = Delete {
+                    objects = keys.map { key -> ObjectIdentifier { this.key = key } }
+                }
+            }
+        } catch (e: SdkS3Exception) {
+            when (e) {
+                is NoSuchBucket ->
+                    throw S3ClientException(S3ClientException.Code.NOT_FOUND, "Bucket not found: $bucket", e)
+
+                else ->
+                    throw S3ClientException(
+                        S3ClientException.Code.OPERATION,
+                        "Failed to delete objects in bucket $bucket",
+                        e
+                    )
             }
         }
         return DeleteObjectsResult(

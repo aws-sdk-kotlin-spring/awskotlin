@@ -1,13 +1,15 @@
 package io.github.awskotlin.secretsmanager
 
 import aws.sdk.kotlin.services.secretsmanager.SecretsManagerClient
+import aws.sdk.kotlin.services.secretsmanager.model.ResourceNotFoundException
 import aws.sdk.kotlin.services.secretsmanager.updateSecret
+import aws.sdk.kotlin.services.secretsmanager.model.SecretsManagerException as SdkSecretsManagerException
 
 /**
  * Configuration receiver for [SecretOperations.update]. The commonly-used description is
  * a direct parameter on [SecretOperations.update]; the remaining options are set by
  * calling the option methods inside the update configuration lambda. The internal
- * terminal [execute] sends the request and propagates SDK exceptions unchanged.
+ * terminal [execute] maps modeled SDK errors to [SecretsManagerClientException].
  */
 class UpdateSecretSpec internal constructor(
     private val client: SecretsManagerClient,
@@ -25,15 +27,30 @@ class UpdateSecretSpec internal constructor(
     /**
      * Updates the secret with the configured options.
      *
-     * @throws SecretsManagerClientException if the update response carries no ARN or name.
+     * @throws SecretsManagerClientException if the update response carries no ARN or name,
+     * or when the SDK reports a modeled failure.
      */
     internal suspend fun execute(): UpdateSecretResult {
-        val response = client.updateSecret {
-            secretId = this@UpdateSecretSpec.secretId
-            secretString = secretValue
-            // Qualified references: unqualified names would resolve to the request builder's own properties.
-            this.description = this@UpdateSecretSpec.description
-            this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
+        val response = try {
+            client.updateSecret {
+                secretId = this@UpdateSecretSpec.secretId
+                secretString = secretValue
+                // Qualified references: unqualified names would resolve to the request builder's own properties.
+                this.description = this@UpdateSecretSpec.description
+                this.kmsKeyId = this@UpdateSecretSpec.kmsKeyId
+            }
+        } catch (e: ResourceNotFoundException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.NOT_FOUND,
+                "Secret not found: $secretId",
+                e
+            )
+        } catch (e: SdkSecretsManagerException) {
+            throw SecretsManagerClientException(
+                SecretsManagerClientException.Code.OPERATION,
+                "Failed to update secret $secretId",
+                e
+            )
         }
         return UpdateSecretResult(
             arn = response.arn ?: throw SecretsManagerClientException(

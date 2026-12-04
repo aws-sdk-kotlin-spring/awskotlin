@@ -104,60 +104,6 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `exists returns true when getTopicAttributes succeeds`() = runTest {
-        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } returns
-            GetTopicAttributesResponse { }
-
-        template.topic(topicArn).exists() shouldBe true
-    }
-
-    @Test
-    fun `exists returns false when topic name cannot be resolved`() = runTest {
-        coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
-
-        template.topic("missing").exists() shouldBe false
-        coVerify(exactly = 0) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
-    }
-
-    @Test
-    fun `exists returns false when getTopicAttributes throws NotFoundException`() = runTest {
-        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws
-            NotFoundException { message = "gone" }
-
-        template.topic(topicArn).exists() shouldBe false
-    }
-
-    @Test
-    fun `exists propagates other SDK exceptions`() = runTest {
-        val failure = SdkSnsException("access denied")
-        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws failure
-
-        val thrown = shouldThrow<SdkSnsException> { template.topic(topicArn).exists() }
-        thrown shouldBe failure
-    }
-
-    @Test
-    fun `exists NotFound for a resolved name invalidates the resolver cache`() = runTest {
-        coEvery { client.listTopics(any<ListTopicsRequest>()) } returns
-            ListTopicsResponse {
-                topics = listOf(Topic { topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic" })
-            }
-        var attributeCalls = 0
-        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } coAnswers {
-            if (attributeCalls++ == 0) {
-                throw NotFoundException { message = "gone" }
-            }
-            GetTopicAttributesResponse { }
-        }
-
-        template.topic("my-topic").exists() shouldBe false
-        template.topic("my-topic").exists() shouldBe true
-
-        coVerify(exactly = 2) { client.listTopics(any<ListTopicsRequest>()) }
-        coVerify(exactly = 2) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
-    }
-
-    @Test
     fun `publish resolves a topic name via ListTopics`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns
             ListTopicsResponse {
@@ -264,7 +210,7 @@ class SnsTemplateTest {
         val request = slot<DeleteTopicRequest>()
         coEvery { client.deleteTopic(capture(request)) } returns DeleteTopicResponse { }
 
-        template.topic(topicArn).delete()
+        template.deleteTopic(topicArn)
 
         request.captured.topicArn shouldBe topicArn
     }
@@ -302,7 +248,62 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `createTopic builds CreateTopicRequest and returns the topic ARN`() = runTest {
+    fun `exists returns true when getTopicAttributes succeeds`() = runTest {
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } returns
+            GetTopicAttributesResponse { }
+
+        template.topicExists(topicArn) shouldBe true
+    }
+
+    @Test
+    fun `exists returns false when topic name cannot be resolved`() = runTest {
+        coEvery { client.listTopics(any<ListTopicsRequest>()) } returns ListTopicsResponse { topics = emptyList() }
+
+        template.topicExists("missing") shouldBe false
+        coVerify(exactly = 0) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
+    }
+
+    @Test
+    fun `exists returns false when getTopicAttributes throws NotFoundException`() = runTest {
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws
+            NotFoundException { message = "gone" }
+
+        template.topicExists(topicArn) shouldBe false
+    }
+
+    @Test
+    fun `exists wraps other SDK exceptions as SnsClientException OPERATION`() = runTest {
+        val failure = SdkSnsException("access denied")
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } throws failure
+
+        val thrown = shouldThrow<SnsClientException> { template.topicExists(topicArn) }
+        thrown.code shouldBe SnsClientException.Code.OPERATION
+        thrown.cause shouldBe failure
+    }
+
+    @Test
+    fun `exists NotFound for a resolved name invalidates the resolver cache`() = runTest {
+        coEvery { client.listTopics(any<ListTopicsRequest>()) } returns
+            ListTopicsResponse {
+                topics = listOf(Topic { topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic" })
+            }
+        var attributeCalls = 0
+        coEvery { client.getTopicAttributes(any<GetTopicAttributesRequest>()) } coAnswers {
+            if (attributeCalls++ == 0) {
+                throw NotFoundException { message = "gone" }
+            }
+            GetTopicAttributesResponse { }
+        }
+
+        template.topicExists("my-topic") shouldBe false
+        template.topicExists("my-topic") shouldBe true
+
+        coVerify(exactly = 2) { client.listTopics(any<ListTopicsRequest>()) }
+        coVerify(exactly = 2) { client.getTopicAttributes(any<GetTopicAttributesRequest>()) }
+    }
+
+    @Test
+    fun `create builds CreateTopicRequest and returns the topic ARN`() = runTest {
         val request = slot<CreateTopicRequest>()
         val arn = topicArn
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
@@ -314,7 +315,17 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `createTopic passes attributes`() = runTest {
+    fun `createTopic builds CreateTopicRequest`() = runTest {
+        val request = slot<CreateTopicRequest>()
+        val arn = topicArn
+        coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
+
+        template.createTopic("my-topic") shouldBe arn
+        request.captured.name shouldBe "my-topic"
+    }
+
+    @Test
+    fun `create passes attributes`() = runTest {
         val request = slot<CreateTopicRequest>()
         val arn = topicArn
         coEvery { client.createTopic(capture(request)) } returns CreateTopicResponse { topicArn = arn }
@@ -326,18 +337,20 @@ class SnsTemplateTest {
     }
 
     @Test
-    fun `createTopic without a topicArn in the response throws IllegalStateException`() = runTest {
+    fun `create without a topicArn in the response throws SnsClientException RESPONSE`() = runTest {
         coEvery { client.createTopic(any<CreateTopicRequest>()) } returns CreateTopicResponse { }
 
-        shouldThrow<SnsClientException> { template.createTopic("my-topic") }
+        val thrown = shouldThrow<SnsClientException> { template.createTopic("my-topic") }
+        thrown.code shouldBe SnsClientException.Code.RESPONSE
     }
 
     @Test
-    fun `createTopic propagates SDK exceptions unchanged`() = runTest {
+    fun `create wraps SDK exceptions as SnsClientException OPERATION`() = runTest {
         val failure = SdkSnsException("access denied")
         coEvery { client.createTopic(any<CreateTopicRequest>()) } throws failure
 
-        val thrown = shouldThrow<SdkSnsException> { template.createTopic("my-topic") }
-        thrown shouldBe failure
+        val thrown = shouldThrow<SnsClientException> { template.createTopic("my-topic") }
+        thrown.code shouldBe SnsClientException.Code.OPERATION
+        thrown.cause shouldBe failure
     }
 }

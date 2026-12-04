@@ -54,6 +54,18 @@ class SqsQueueResolverTest {
     }
 
     @Test
+    fun `invalidate drops a cached name so the next resolve re-queries`() = runTest {
+        val url = queueUrl
+        coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } returns GetQueueUrlResponse { queueUrl = url }
+
+        resolver.resolve("orders") shouldBe queueUrl
+        resolver.invalidate("orders")
+        resolver.resolve("orders") shouldBe queueUrl
+
+        coVerify(exactly = 2) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
+    }
+
+    @Test
     fun `QueueDoesNotExist maps to SqsClientException NOT_FOUND with cause`() = runTest {
         val failure = QueueDoesNotExist { message = "queue does not exist" }
         coEvery { client.getQueueUrl(any<GetQueueUrlRequest>()) } throws failure
@@ -72,16 +84,19 @@ class SqsQueueResolverTest {
     }
 
     @Test
-    fun `FIFO queue name is rejected before any SDK call`() = runTest {
-        val thrown = shouldThrow<SqsClientException> { resolver.resolve("orders.fifo") }
-        thrown.code shouldBe SqsClientException.Code.VALIDATION
-        confirmVerified(client)
+    fun `FIFO queue name is resolved with getQueueUrl`() = runTest {
+        val fifoUrl = "$queueUrl.fifo"
+        val request = slot<GetQueueUrlRequest>()
+        coEvery { client.getQueueUrl(capture(request)) } returns GetQueueUrlResponse { queueUrl = fifoUrl }
+
+        resolver.resolve("orders.fifo") shouldBe fifoUrl
+        request.captured.queueName shouldBe "orders.fifo"
     }
 
     @Test
-    fun `FIFO queue URL is rejected before any SDK call`() = runTest {
-        val thrown = shouldThrow<SqsClientException> { resolver.resolve("$queueUrl.fifo") }
-        thrown.code shouldBe SqsClientException.Code.VALIDATION
+    fun `FIFO queue URL passes through unchanged without SDK call`() = runTest {
+        val fifoUrl = "$queueUrl.fifo"
+        resolver.resolve(fifoUrl) shouldBe fifoUrl
         confirmVerified(client)
     }
 }

@@ -28,9 +28,9 @@ class SnsTopicResolver(private val client: SnsClient) {
      * Drops cached name→ARN entries for [topicNameOrArn].
      *
      * When [topicNameOrArn] is an ARN, every cache entry whose value equals that ARN is
-     * removed. When it is a name, only that name's entry is removed. Call this after an
-     * SNS call proves the topic is gone (for example `GetTopicAttributes` → NotFound) so
-     * a later [resolve] does not reuse a stale ARN.
+     * removed. When it is a name, only that name's entry is removed. Used by
+     * [SnsTemplate.topicExists] / [SnsTemplate.deleteTopic] when the topic is gone so a
+     * later [resolve] does not reuse a stale ARN.
      */
     suspend fun invalidate(topicNameOrArn: String) {
         mutex.withLock {

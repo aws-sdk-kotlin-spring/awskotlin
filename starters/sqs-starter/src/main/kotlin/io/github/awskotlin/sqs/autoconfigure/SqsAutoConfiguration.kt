@@ -11,6 +11,7 @@ import io.github.awskotlin.sqs.SqsQueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
 import io.github.awskotlin.sqs.listener.SqsListenerAnnotationRegistrar
 import io.github.awskotlin.sqs.listener.SqsListenerConfig
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -26,7 +27,8 @@ import org.springframework.context.annotation.Bean
  * Disabled by either `awskotlin.enabled=false` or `awskotlin.sqs.enabled=false`
  * (both checked by the single property condition below). User-provided
  * [SqsClient]/[SqsMessageConverter]/[SqsQueueResolver]/[SqsTemplate]/
- * [SqsListenerAnnotationRegistrar] beans always win.
+ * [SqsListenerAnnotationRegistrar] beans always win. Optional [SqsClientCustomizer]
+ * beans refine the auto-configured client without replacing it.
  *
  * The default [SqsMessageConverter] is [KotlinxSqsMessageConverter] unless Jackson
  * auto-configuration already registered a converter (preferred-json-mapper is jackson
@@ -54,13 +56,15 @@ class SqsAutoConfiguration {
     fun sqsClient(
         properties: AwsKotlinProperties,
         sqsProperties: SqsProperties,
-        credentialsProvider: CredentialsProvider
+        credentialsProvider: CredentialsProvider,
+        customizers: ObjectProvider<SqsClientCustomizer>
     ): SqsClient {
         val endpoint = sqsProperties.endpoint ?: properties.endpoint
         return SqsClient {
             region = sqsProperties.region ?: properties.region
             this.credentialsProvider = credentialsProvider
             endpoint?.let { endpointUrl = Url.parse(it) }
+            customizers.orderedStream().forEach { it.customize(this) }
         }
     }
 

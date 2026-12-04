@@ -4,9 +4,10 @@ package io.github.awskotlin.s3
  * Error raised by S3 template operations.
  *
  * [code] identifies the failure for programmatic handling; [message] and [cause] are for
- * diagnostics. The S3 module currently raises no template errors — SDK exceptions propagate
- * unchanged and `exists()` checks map the modeled `NotFound` to `false` — but this type
- * gives one catch surface for any template-raised error the module adds later.
+ * diagnostics. Modeled SDK errors are mapped here with the original cause preserved:
+ * `NotFound`, `NoSuchKey` and `NoSuchBucket` become [Code.NOT_FOUND]; other
+ * `S3Exception`s become [Code.OPERATION]. [S3Template.bucketExists] and
+ * [ObjectOperations.exists] map not-found to `false` instead of throwing.
  */
 class S3ClientException(val code: Code, message: String, cause: Throwable? = null) : RuntimeException(message, cause) {
     /** Stable failure codes for [S3ClientException]. */

@@ -24,13 +24,13 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Polls the endpoint's queues and invokes the listener method for each message.
  *
- * Standard queues only. [start] resolves every queue URL up front — missing queues
- * ([io.github.awskotlin.sqs.SqsClientException.Code.NOT_FOUND]) and FIFO queues
- * ([io.github.awskotlin.sqs.SqsClientException.Code.VALIDATION]) fail startup; nothing is
- * created implicitly. Each queue gets one long-polling loop in the provided [scope]
- * under a child [SupervisorJob], so [stop] cancels container work without cancelling
- * the external scope. A shared [Semaphore] caps in-flight messages at
- * [SqsListenerConfig.maxConcurrentMessages] across all queues.
+ * [start] resolves every queue URL up front — missing queues
+ * ([io.github.awskotlin.sqs.SqsClientException.Code.NOT_FOUND]) fail startup; nothing is
+ * created implicitly. Standard and FIFO queue names/URLs are accepted. Each queue gets
+ * one long-polling loop in the provided [scope] under a child [SupervisorJob], so
+ * [stop] cancels container work without cancelling the external scope. A shared
+ * [Semaphore] caps in-flight messages at [SqsListenerConfig.maxConcurrentMessages]
+ * across all queues.
  *
  * Messages are received in [SqsAcknowledgementMode.MANUAL]; the container deletes
  * after successful invocation only when the method has no [Acknowledge] parameter.

@@ -106,10 +106,29 @@ class SecretsManagerAutoConfigurationTest {
             context.getBeanNamesForType(SecretsManagerTemplate::class.java).size shouldBe 1
         }
     }
+
+    @Test
+    fun `SecretsManagerClientCustomizer is applied to the auto-configured client`() {
+        runner.withPropertyValues(
+            "awskotlin.region=us-east-1",
+            "awskotlin.access-key-id=test-access-key",
+            "awskotlin.secret-access-key=test-secret-key"
+        ).withUserConfiguration(SecretsManagerClientCustomizerConfiguration::class.java).run { context ->
+            context.getBean(SecretsManagerClient::class.java).config.applicationId shouldBe
+                "secrets-customizer-test"
+        }
+    }
 }
 
 @Configuration(proxyBeanMethods = false)
 class UserSecretsManagerClientConfiguration {
     @Bean
     fun userSecretsManagerClient(): SecretsManagerClient = mockk(relaxed = true)
+}
+
+@Configuration(proxyBeanMethods = false)
+class SecretsManagerClientCustomizerConfiguration {
+    @Bean
+    fun secretsManagerClientCustomizer(): SecretsManagerClientCustomizer =
+        SecretsManagerClientCustomizer { builder -> builder.applicationId = "secrets-customizer-test" }
 }

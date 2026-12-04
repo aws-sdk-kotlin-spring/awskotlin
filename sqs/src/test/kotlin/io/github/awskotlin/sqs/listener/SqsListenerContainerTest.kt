@@ -1,6 +1,5 @@
 package io.github.awskotlin.sqs.listener
 
-import aws.sdk.kotlin.services.sqs.SqsClient
 import io.github.awskotlin.sqs.QueueOperations
 import io.github.awskotlin.sqs.ReceiveSpec
 import io.github.awskotlin.sqs.SqsAcknowledgementMode
@@ -13,7 +12,6 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -198,19 +196,23 @@ class SqsListenerContainerTest {
     }
 
     @Test
-    fun `FIFO queue fails fast without SDK calls`() = runTest {
-        val client = mockk<SqsClient>()
-        val container = SqsListenerContainer(
-            endpoint(ListenerBean::plain, listOf("orders.fifo")),
-            template,
-            SqsQueueResolver(client),
-            scope = this
-        )
+    fun `FIFO queue name resolves and starts polling`() = runTest {
+        val fifoUrl = "$queueUrl.fifo"
+        coEvery { resolver.resolve("orders.fifo") } returns fifoUrl
+        every { template.queue(fifoUrl) } returns operations
+        stubReceiveOnce()
+        coEvery { operations.acknowledge(message) } returns Unit
+        val container =
+            SqsListenerContainer(endpoint(ListenerBean::plain, listOf("orders.fifo")), template, resolver, scope = this)
 
-        shouldThrow<SqsClientException> { container.start() }
+        container.start()
+        advanceUntilIdle()
 
-        container.isRunning shouldBe false
-        confirmVerified(client)
+        container.isRunning shouldBe true
+        bean.plainCalls shouldBe listOf("p")
+        coVerify(exactly = 1) { resolver.resolve("orders.fifo") }
+        coVerify(atLeast = 1) { template.queue(fifoUrl) }
+        container.stop()
     }
 
     @Test

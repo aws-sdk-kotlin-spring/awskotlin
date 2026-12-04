@@ -1,17 +1,17 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.deleteTopic
-import aws.sdk.kotlin.services.sns.getTopicAttributes
-import aws.sdk.kotlin.services.sns.model.NotFoundException
 
 /**
- * Topic-scoped SNS operations. Obtained via [SnsOperations.topic].
+ * Topic-scoped SNS operations for runtime publish / subscribe. Obtained via
+ * [SnsOperations.topic].
+ *
+ * Topic create / exists / delete live on [SnsOperations.createTopic],
+ * [SnsOperations.topicExists], and [SnsOperations.deleteTopic].
  *
  * The topic selector (name or ARN) is resolved lazily on the first terminal that needs an
- * ARN. [publish] and [subscribe] are direct suspend terminals that accept an optional
- * trailing configuration lambda for rich options. An unresolvable topic name throws
- * [SnsClientException] with [SnsClientException.Code.NOT_FOUND].
+ * ARN. An unresolvable topic name throws [SnsClientException] with
+ * [SnsClientException.Code.NOT_FOUND].
  */
 interface TopicOperations {
     /**
@@ -33,19 +33,6 @@ interface TopicOperations {
         rawMessageDelivery: Boolean? = null,
         configure: SubscribeSpec.() -> Unit = {}
     ): String
-
-    /**
-     * Returns `true` when the topic exists and is accessible.
-     *
-     * Unresolvable topic names ([SnsClientException.Code.NOT_FOUND]) and the SDK's modeled
-     * [NotFoundException] from `GetTopicAttributes` map to `false`; every other exception
-     * propagates to the caller. A `NotFoundException` also invalidates any cached name→ARN
-     * entry for this selector.
-     */
-    suspend fun exists(): Boolean
-
-    /** Deletes the topic. */
-    suspend fun delete()
 }
 
 /**
@@ -67,20 +54,4 @@ class DefaultTopicOperations internal constructor(
     ): String = SubscribeSpec(client, topicResolver, topicNameOrArn, protocol, endpoint, rawMessageDelivery)
         .apply(configure)
         .execute()
-
-    override suspend fun exists(): Boolean = try {
-        val topicArn = topicResolver.resolve(topicNameOrArn)
-        client.getTopicAttributes { this.topicArn = topicArn }
-        true
-    } catch (e: SnsClientException) {
-        if (e.code == SnsClientException.Code.NOT_FOUND) false else throw e
-    } catch (_: NotFoundException) {
-        topicResolver.invalidate(topicNameOrArn)
-        false
-    }
-
-    override suspend fun delete() {
-        val topicArn = topicResolver.resolve(topicNameOrArn)
-        client.deleteTopic { this.topicArn = topicArn }
-    }
 }

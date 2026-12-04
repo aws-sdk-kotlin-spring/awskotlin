@@ -12,6 +12,7 @@ import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.receiveMessage
 import aws.sdk.kotlin.services.sqs.setQueueAttributes
 import aws.smithy.kotlin.runtime.net.url.Url
+import io.github.awskotlin.sqs.KotlinxSqsMessageConverter
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -27,7 +28,7 @@ import java.util.UUID
 
 /**
  * End-to-end SNS -> SQS fan-out against LocalStack: [SubscribeSpec.rawMessageDelivery],
- * publish, receive from SQS and parse the envelope with [SnsNotificationParser].
+ * publish, receive from SQS and convert the envelope with [SnsNotificationSqsMessageConverter].
  *
  * Skipped unless Docker is available and LOCALSTACK_AUTH_TOKEN is set
  * (LocalStack 4 requires a license token).
@@ -99,7 +100,9 @@ class SnsSqsFanOutLocalStackTest {
             template.topic(fanOut.topicArn).publish("hello fan-out", "greeting")
 
             val body = receiveBody(fanOut.queueUrl)
-            val notification = SnsNotificationParser.parse(body)
+            val notification =
+                SnsNotificationSqsMessageConverter(KotlinxSqsMessageConverter())
+                    .fromBody(body, SnsNotification::class.java)
 
             notification.type shouldBe SnsNotificationType.Notification
             notification.message shouldBe "hello fan-out"

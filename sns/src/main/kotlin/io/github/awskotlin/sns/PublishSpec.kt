@@ -19,6 +19,8 @@ class PublishSpec internal constructor(
 ) {
     private var messageStructure: String? = null
     private var messageAttributes: Map<String, MessageAttributeValue>? = null
+    private var messageGroupId: String? = null
+    private var messageDeduplicationId: String? = null
 
     /** Sets the message structure, for example `json` for per-protocol payloads. */
     fun messageStructure(messageStructure: String) {
@@ -30,6 +32,16 @@ class PublishSpec internal constructor(
         this.messageAttributes = messageAttributes
     }
 
+    /** Sets the FIFO message group id. */
+    fun messageGroupId(messageGroupId: String) {
+        this.messageGroupId = messageGroupId
+    }
+
+    /** Sets the FIFO message deduplication id. */
+    fun messageDeduplicationId(messageDeduplicationId: String) {
+        this.messageDeduplicationId = messageDeduplicationId
+    }
+
     /** Publishes the message with the configured options. */
     internal suspend fun execute(): PublishResult {
         val topicArn = topicResolver.resolve(topicNameOrArn)
@@ -39,6 +51,8 @@ class PublishSpec internal constructor(
             this.subject = this@PublishSpec.subject
             this.messageStructure = this@PublishSpec.messageStructure
             this.messageAttributes = this@PublishSpec.messageAttributes
+            this.messageGroupId = this@PublishSpec.messageGroupId
+            this.messageDeduplicationId = this@PublishSpec.messageDeduplicationId
         }
         return PublishResult(
             messageId = response.messageId,

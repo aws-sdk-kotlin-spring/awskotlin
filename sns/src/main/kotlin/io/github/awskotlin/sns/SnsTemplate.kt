@@ -17,15 +17,16 @@ import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
 class SnsTemplate(
     private val client: SnsClient,
     private val topicResolver: SnsTopicResolver = SnsTopicResolver(client)
-) {
+) : SnsOperations {
     /** Returns runtime operations scoped to [topicNameOrArn]. No request is made. */
-    fun topic(topicNameOrArn: String): TopicOperations = TopicOperations(client, topicResolver, topicNameOrArn)
+    override fun topic(topicNameOrArn: String): TopicOperations =
+        DefaultTopicOperations(client, topicResolver, topicNameOrArn)
 
     /**
      * Creates a topic named [name]; options via [configure] ([CreateTopicSpec]).
      * Idempotent for an existing topic name. Used by SNS→SQS fan-out initializers.
      */
-    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String =
+    override suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit): String =
         CreateTopicSpec(client, name).apply(configure).execute()
 
     /**
@@ -34,7 +35,7 @@ class SnsTemplate(
      * become [SnsClientException.Code.OPERATION]. Stale resolver cache entries are invalidated
      * on [NotFoundException].
      */
-    suspend fun topicExists(topicNameOrArn: String): Boolean = try {
+    override suspend fun topicExists(topicNameOrArn: String): Boolean = try {
         val topicArn = topicResolver.resolve(topicNameOrArn)
         client.getTopicAttributes { this.topicArn = topicArn }
         true
@@ -52,10 +53,11 @@ class SnsTemplate(
     }
 
     /** Deletes the topic identified by [topicNameOrArn]. */
-    suspend fun deleteTopic(topicNameOrArn: String) {
+    override suspend fun deleteTopic(topicNameOrArn: String) {
         val topicArn = topicResolver.resolve(topicNameOrArn)
         try {
             client.deleteTopic { this.topicArn = topicArn }
+            topicResolver.invalidate(topicNameOrArn)
         } catch (e: NotFoundException) {
             topicResolver.invalidate(topicNameOrArn)
             throw SnsClientException(
@@ -73,7 +75,7 @@ class SnsTemplate(
     }
 
     /** Cancels the subscription identified by [subscriptionArn]. */
-    suspend fun unsubscribe(subscriptionArn: String) {
+    override suspend fun unsubscribe(subscriptionArn: String) {
         client.unsubscribe { this.subscriptionArn = subscriptionArn }
     }
 }

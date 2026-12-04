@@ -16,6 +16,9 @@ class SnsClientException(val code: Code, message: String, cause: Throwable? = nu
         /** SNS notification envelope could not be parsed. */
         PARSE,
 
+        /** SNS notification message body could not be decoded to the requested type. */
+        CONVERSION,
+
         /** SDK response omitted a required field. */
         RESPONSE,
 

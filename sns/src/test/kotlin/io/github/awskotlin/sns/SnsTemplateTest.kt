@@ -84,6 +84,26 @@ class SnsTemplateTest {
     }
 
     @Test
+    fun `publish with FIFO ids sets them on the request`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns
+            PublishResponse {
+                messageId = "msg-fifo"
+                sequenceNumber = "1"
+            }
+
+        val result =
+            template.topic(topicArn).publish("hello") {
+                messageGroupId("orders")
+                messageDeduplicationId("dedupe-1")
+            }
+
+        result shouldBe PublishResult(messageId = "msg-fifo", sequenceNumber = "1")
+        request.captured.messageGroupId shouldBe "orders"
+        request.captured.messageDeduplicationId shouldBe "dedupe-1"
+    }
+
+    @Test
     fun `publish resolves a topic name via ListTopics`() = runTest {
         coEvery { client.listTopics(any<ListTopicsRequest>()) } returns
             ListTopicsResponse {

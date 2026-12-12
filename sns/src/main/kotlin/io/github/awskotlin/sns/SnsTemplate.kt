@@ -20,7 +20,7 @@ class SnsTemplate(private val client: SnsClient, private val topicResolver: Topi
 
     /**
      * Creates a topic named [name]; options via [configure] ([CreateTopicSpec]).
-     * Idempotent for an existing topic name. Used by SNS→SQS fan-out initializers.
+     * Idempotent for an existing topic name.
      */
     suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String =
         CreateTopicSpec(client, name).apply(configure).execute()

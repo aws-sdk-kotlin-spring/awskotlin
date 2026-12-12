@@ -1,3 +1,2 @@
 io.github.awskotlin.sns.autoconfigure.SnsAutoConfiguration
-io.github.awskotlin.sns.autoconfigure.FanOutAutoConfiguration
 io.github.awskotlin.sns.autoconfigure.NotificationMessageConverterAutoConfiguration

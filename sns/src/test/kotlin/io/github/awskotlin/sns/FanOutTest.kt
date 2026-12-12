@@ -56,12 +56,7 @@ class FanOutTest {
     fun `initialize creates topic queue policy and subscription`() = runTest {
         stubHappyPath()
 
-        val result = initializeFanOut(sns, sqsClient, FanOut("notifications", "notifications"))
-
-        result.topicArn shouldBe topicArn
-        result.queueUrl shouldBe queueUrl
-        result.queueArn shouldBe queueArn
-        result.subscriptionArn shouldBe subscriptionArn
+        initializeFanOut(sns, sqsClient, topic = "notifications", queue = "notifications")
 
         coVerify { sns.createTopic("notifications", any()) }
         createQueueRequest.captured.queueName shouldBe "notifications"
@@ -86,7 +81,9 @@ class FanOutTest {
         initializeFanOut(
             sns,
             sqsClient,
-            FanOut("notifications", "notifications", rawMessageDelivery = true)
+            topic = "notifications",
+            queue = "notifications",
+            rawMessageDelivery = true
         )
 
         capturedRawMessageDelivery() shouldBe true
@@ -98,7 +95,7 @@ class FanOutTest {
             SnsClientException(SnsClientException.Code.RESPONSE, "CreateTopic returned no topicArn for notifications")
 
         shouldThrow<SnsClientException> {
-            initializeFanOut(sns, sqsClient, FanOut("notifications", "notifications"))
+            initializeFanOut(sns, sqsClient, topic = "notifications", queue = "notifications")
         }
     }
 
@@ -108,7 +105,7 @@ class FanOutTest {
         coEvery { sqsClient.createQueue(capture(createQueueRequest)) } returns CreateQueueResponse { }
 
         shouldThrow<SnsClientException> {
-            initializeFanOut(sns, sqsClient, FanOut("notifications", "notifications"))
+            initializeFanOut(sns, sqsClient, topic = "notifications", queue = "notifications")
         }
     }
 
@@ -121,7 +118,7 @@ class FanOutTest {
             GetQueueAttributesResponse { }
 
         shouldThrow<SnsClientException> {
-            initializeFanOut(sns, sqsClient, FanOut("notifications", "notifications"))
+            initializeFanOut(sns, sqsClient, topic = "notifications", queue = "notifications")
         }
     }
 

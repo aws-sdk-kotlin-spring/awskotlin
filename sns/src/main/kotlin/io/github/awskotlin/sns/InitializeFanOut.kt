@@ -7,33 +7,32 @@ import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.setQueueAttributes
 
 /**
- * Developer-supplied descriptor of an SNS -> SQS fan-out bridge: a topic name and a queue
- * name. Declare one bean per bridge; the starter's initializer creates the topic, queue,
- * queue policy and subscription before any SQS listener container starts.
- *
- * With [rawMessageDelivery] `false` (the default) the queue receives the SNS JSON envelope,
- * convertible to [Notification] via [NotificationMessageConverter]; with `true` it
- * receives the published body unchanged.
- */
-class FanOut(val topic: String, val queue: String, val rawMessageDelivery: Boolean = false)
-
-/** Resolved identifiers of an initialized fan-out bridge. */
-class FanOutResult(val topicArn: String, val queueUrl: String, val queueArn: String, val subscriptionArn: String?)
-
-/**
- * Creates the topic and queue, grants the topic permission to send to the queue, and
+ * Creates [topic] and [queue], grants the topic permission to send to the queue, and
  * subscribes the queue to the topic. Standard queues only.
+ *
+ * Call this from application startup during bean initialization, before any `@SqsListener`
+ * container resolves queue URLs. Spring does not provision the bridge.
  *
  * Idempotent on restart: CreateTopic, CreateQueue and Subscribe are idempotent and the queue
  * policy is overwritten. The policy grants `sqs:SendMessage` to `sns.amazonaws.com` scoped to
  * this topic via an `aws:SourceArn` condition.
+ *
+ * With [rawMessageDelivery] `false` (the default) the queue receives the SNS JSON envelope,
+ * convertible to [Notification] via [NotificationMessageConverter]; with `true` it receives
+ * the published body unchanged.
  */
-suspend fun initializeFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: FanOut): FanOutResult {
-    val topicArn = sns.createTopic(fanOut.topic)
-    val queueUrl = sqsClient.createQueue { queueName = fanOut.queue }.queueUrl
+suspend fun initializeFanOut(
+    sns: SnsTemplate,
+    sqsClient: SqsClient,
+    topic: String,
+    queue: String,
+    rawMessageDelivery: Boolean = false
+) {
+    val topicArn = sns.createTopic(topic)
+    val queueUrl = sqsClient.createQueue { queueName = queue }.queueUrl
         ?: throw SnsClientException(
             SnsClientException.Code.RESPONSE,
-            "CreateQueue returned no queueUrl for ${fanOut.queue}"
+            "CreateQueue returned no queueUrl for $queue"
         )
     val queueArn = sqsClient.getQueueAttributes {
         this.queueUrl = queueUrl
@@ -47,8 +46,7 @@ suspend fun initializeFanOut(sns: SnsTemplate, sqsClient: SqsClient, fanOut: Fan
         this.queueUrl = queueUrl
         attributes = mapOf(QueueAttributeName.Policy to fanOutSendPolicy(topicArn, queueArn))
     }
-    val subscriptionArn = sns.topic(topicArn).subscribe("sqs", queueArn, fanOut.rawMessageDelivery)
-    return FanOutResult(topicArn, queueUrl, queueArn, subscriptionArn)
+    sns.topic(topicArn).subscribe("sqs", queueArn, rawMessageDelivery)
 }
 
 internal fun fanOutSendPolicy(topicArn: String, queueArn: String): String =

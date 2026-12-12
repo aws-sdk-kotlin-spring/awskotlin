@@ -3,13 +3,12 @@ package io.github.awskotlin.sqs.autoconfigure
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.sqs.SqsClient
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.sqs.JacksonSqsMessageConverter
-import io.github.awskotlin.sqs.KotlinxSqsMessageConverter
-import io.github.awskotlin.sqs.SqsMessageConverter
-import io.github.awskotlin.sqs.SqsQueueResolver
+import io.github.awskotlin.sqs.JacksonMessageConverter
+import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
+import io.github.awskotlin.sqs.QueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
-import io.github.awskotlin.sqs.listener.SqsListenerAnnotationRegistrar
-import io.github.awskotlin.sqs.listener.SqsListenerConfig
+import io.github.awskotlin.sqs.listener.ListenerAnnotationRegistrar
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -28,7 +27,7 @@ class SqsAutoConfigurationTest {
         ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(
                 AwsKotlinAutoConfiguration::class.java,
-                SqsJacksonMessageConverterAutoConfiguration::class.java,
+                JacksonMessageConverterAutoConfiguration::class.java,
                 SqsAutoConfiguration::class.java
             )
         )
@@ -41,15 +40,15 @@ class SqsAutoConfigurationTest {
             "awskotlin.secret-access-key=test-secret-key"
         ).run { context ->
             context.getBeanNamesForType(SqsClient::class.java).size shouldBe 1
-            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
-            context.getBeanNamesForType(SqsQueueResolver::class.java).size shouldBe 1
+            context.getBeanNamesForType(MessageConverter::class.java).size shouldBe 1
+            context.getBeanNamesForType(QueueResolver::class.java).size shouldBe 1
             context.getBeanNamesForType(SqsTemplate::class.java).size shouldBe 1
             context.getBeanNamesForType(SqsProperties::class.java).size shouldBe 1
-            context.getBeanNamesForType(SqsListenerAnnotationRegistrar::class.java).size shouldBe 1
+            context.getBeanNamesForType(ListenerAnnotationRegistrar::class.java).size shouldBe 1
             val client = context.getBean(SqsClient::class.java)
             client.config.region shouldBe "us-east-1"
             client.config.credentialsProvider.shouldBeInstanceOf<StaticCredentialsProvider>()
-            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<KotlinxSqsMessageConverter>()
+            context.getBean(MessageConverter::class.java).shouldBeInstanceOf<KotlinxMessageConverter>()
         }
     }
 
@@ -60,11 +59,11 @@ class SqsAutoConfigurationTest {
             "awskotlin.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SqsClient::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsMessageConverter::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsQueueResolver::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(MessageConverter::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(QueueResolver::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SqsTemplate::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SqsProperties::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsListenerAnnotationRegistrar::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(ListenerAnnotationRegistrar::class.java).isEmpty() shouldBe true
         }
     }
 
@@ -75,11 +74,11 @@ class SqsAutoConfigurationTest {
             "awskotlin.sqs.enabled=false"
         ).run { context ->
             context.getBeanNamesForType(SqsClient::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsMessageConverter::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsQueueResolver::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(MessageConverter::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(QueueResolver::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SqsTemplate::class.java).isEmpty() shouldBe true
             context.getBeanNamesForType(SqsProperties::class.java).isEmpty() shouldBe true
-            context.getBeanNamesForType(SqsListenerAnnotationRegistrar::class.java).isEmpty() shouldBe true
+            context.getBeanNamesForType(ListenerAnnotationRegistrar::class.java).isEmpty() shouldBe true
         }
     }
 
@@ -107,79 +106,79 @@ class SqsAutoConfigurationTest {
     }
 
     @Test
-    fun `user SqsMessageConverter bean wins`() {
+    fun `user MessageConverter bean wins`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
-        ).withUserConfiguration(UserSqsMessageConverterConfiguration::class.java).run { context ->
-            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
-            val userBean = context.getBean("userSqsMessageConverter")
-            context.getBean(SqsMessageConverter::class.java) shouldBeSameInstanceAs userBean
+        ).withUserConfiguration(UserMessageConverterConfiguration::class.java).run { context ->
+            context.getBeanNamesForType(MessageConverter::class.java).size shouldBe 1
+            val userBean = context.getBean("userMessageConverter")
+            context.getBean(MessageConverter::class.java) shouldBeSameInstanceAs userBean
             context.getBeanNamesForType(SqsTemplate::class.java).size shouldBe 1
         }
     }
 
     @Test
-    fun `JsonMapper bean with preferred jackson selects JacksonSqsMessageConverter`() {
+    fun `JsonMapper bean with preferred jackson selects JacksonMessageConverter`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
         ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
-            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
-            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+            context.getBeanNamesForType(MessageConverter::class.java).size shouldBe 1
+            context.getBean(MessageConverter::class.java).shouldBeInstanceOf<JacksonMessageConverter>()
         }
     }
 
     @Test
-    fun `explicit preferred jackson with JsonMapper selects JacksonSqsMessageConverter`() {
+    fun `explicit preferred jackson with JsonMapper selects JacksonMessageConverter`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "spring.http.converters.preferred-json-mapper=jackson"
         ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
-            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+            context.getBean(MessageConverter::class.java).shouldBeInstanceOf<JacksonMessageConverter>()
         }
     }
 
     @Test
-    fun `codecs preferred jackson with JsonMapper selects JacksonSqsMessageConverter`() {
+    fun `codecs preferred jackson with JsonMapper selects JacksonMessageConverter`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "spring.http.codecs.preferred-json-mapper=jackson"
         ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
-            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<JacksonSqsMessageConverter>()
+            context.getBean(MessageConverter::class.java).shouldBeInstanceOf<JacksonMessageConverter>()
         }
     }
 
     @Test
-    fun `non-jackson preferred mapper keeps KotlinxSqsMessageConverter despite JsonMapper`() {
+    fun `non-jackson preferred mapper keeps KotlinxMessageConverter despite JsonMapper`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1",
             "spring.http.converters.preferred-json-mapper=gson"
         ).withUserConfiguration(JsonMapperConfiguration::class.java).run { context ->
-            context.getBean(SqsMessageConverter::class.java).shouldBeInstanceOf<KotlinxSqsMessageConverter>()
+            context.getBean(MessageConverter::class.java).shouldBeInstanceOf<KotlinxMessageConverter>()
         }
     }
 
     @Test
-    fun `user SqsMessageConverter bean wins over Jackson auto-config`() {
+    fun `user MessageConverter bean wins over Jackson auto-config`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
         ).withUserConfiguration(
             JsonMapperConfiguration::class.java,
-            UserSqsMessageConverterConfiguration::class.java
+            UserMessageConverterConfiguration::class.java
         ).run { context ->
-            context.getBeanNamesForType(SqsMessageConverter::class.java).size shouldBe 1
-            val userBean = context.getBean("userSqsMessageConverter")
-            context.getBean(SqsMessageConverter::class.java) shouldBeSameInstanceAs userBean
+            context.getBeanNamesForType(MessageConverter::class.java).size shouldBe 1
+            val userBean = context.getBean("userMessageConverter")
+            context.getBean(MessageConverter::class.java) shouldBeSameInstanceAs userBean
         }
     }
 
     @Test
-    fun `user SqsQueueResolver bean wins`() {
+    fun `user QueueResolver bean wins`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
-        ).withUserConfiguration(UserSqsQueueResolverConfiguration::class.java).run { context ->
-            context.getBeanNamesForType(SqsQueueResolver::class.java).size shouldBe 1
-            val userBean = context.getBean("userSqsQueueResolver")
-            context.getBean(SqsQueueResolver::class.java) shouldBeSameInstanceAs userBean
+        ).withUserConfiguration(UserQueueResolverConfiguration::class.java).run { context ->
+            context.getBeanNamesForType(QueueResolver::class.java).size shouldBe 1
+            val userBean = context.getBean("userQueueResolver")
+            context.getBean(QueueResolver::class.java) shouldBeSameInstanceAs userBean
             context.getBeanNamesForType(SqsTemplate::class.java).size shouldBe 1
         }
     }
@@ -270,13 +269,13 @@ class SqsAutoConfigurationTest {
     }
 
     @Test
-    fun `user SqsListenerAnnotationRegistrar bean wins`() {
+    fun `user ListenerAnnotationRegistrar bean wins`() {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
         ).withUserConfiguration(UserSqsListenerRegistrarConfiguration::class.java).run { context ->
-            context.getBeanNamesForType(SqsListenerAnnotationRegistrar::class.java).size shouldBe 1
+            context.getBeanNamesForType(ListenerAnnotationRegistrar::class.java).size shouldBe 1
             val userBean = context.getBean("userSqsListenerRegistrar")
-            context.getBean(SqsListenerAnnotationRegistrar::class.java) shouldBeSameInstanceAs userBean
+            context.getBean(ListenerAnnotationRegistrar::class.java) shouldBeSameInstanceAs userBean
         }
     }
 
@@ -285,9 +284,11 @@ class SqsAutoConfigurationTest {
         runner.withPropertyValues(
             "awskotlin.region=us-east-1"
         ).run { context ->
-            val registrar = context.getBean(SqsListenerAnnotationRegistrar::class.java)
-            registrarConfig(registrar) shouldBe SqsListenerConfig()
+            val registrar = context.getBean(ListenerAnnotationRegistrar::class.java)
             registrar.isAutoStartup shouldBe true
+            registrar.maxConcurrentMessages() shouldBe 10
+            registrar.pollTime() shouldBe 10.seconds
+            registrar.shutdownTimeout() shouldBe 20.seconds
         }
     }
 
@@ -300,13 +301,10 @@ class SqsAutoConfigurationTest {
             "awskotlin.sqs.listener.poll-time=5s",
             "awskotlin.sqs.listener.shutdown-timeout=30s"
         ).run { context ->
-            val registrar = context.getBean(SqsListenerAnnotationRegistrar::class.java)
-            registrarConfig(registrar) shouldBe SqsListenerConfig(
-                autoStartup = false,
-                maxConcurrentMessages = 5,
-                pollTime = 5.seconds,
-                shutdownTimeout = 30.seconds
-            )
+            val registrar = context.getBean(ListenerAnnotationRegistrar::class.java)
+            registrar.maxConcurrentMessages() shouldBe 5
+            registrar.pollTime() shouldBe 5.seconds
+            registrar.shutdownTimeout() shouldBe 30.seconds
             // autoStartup=false: the refreshed context did not start the registrar...
             registrar.isAutoStartup shouldBe false
             registrar.isRunning shouldBe false
@@ -316,13 +314,6 @@ class SqsAutoConfigurationTest {
             registrar.stop()
             registrar.isRunning shouldBe false
         }
-    }
-
-    // The registrar keeps its config private; read it reflectively to verify property mapping.
-    private fun registrarConfig(registrar: SqsListenerAnnotationRegistrar): SqsListenerConfig {
-        val field = SqsListenerAnnotationRegistrar::class.java.getDeclaredField("config")
-        field.isAccessible = true
-        return field.get(registrar) as SqsListenerConfig
     }
 }
 
@@ -348,15 +339,15 @@ class SqsClientCustomizerConfiguration {
 }
 
 @Configuration(proxyBeanMethods = false)
-class UserSqsMessageConverterConfiguration {
+class UserMessageConverterConfiguration {
     @Bean
-    fun userSqsMessageConverter(): SqsMessageConverter = mockk(relaxed = true)
+    fun userMessageConverter(): MessageConverter = mockk(relaxed = true)
 }
 
 @Configuration(proxyBeanMethods = false)
-class UserSqsQueueResolverConfiguration {
+class UserQueueResolverConfiguration {
     @Bean
-    fun userSqsQueueResolver(): SqsQueueResolver = SqsQueueResolver(mockk(relaxed = true))
+    fun userQueueResolver(): QueueResolver = QueueResolver(mockk(relaxed = true))
 }
 
 @Configuration(proxyBeanMethods = false)
@@ -368,6 +359,6 @@ class UserSqsTemplateConfiguration {
 @Configuration(proxyBeanMethods = false)
 class UserSqsListenerRegistrarConfiguration {
     @Bean
-    fun userSqsListenerRegistrar(): SqsListenerAnnotationRegistrar =
-        SqsListenerAnnotationRegistrar(mockk(relaxed = true), mockk(relaxed = true))
+    fun userSqsListenerRegistrar(): ListenerAnnotationRegistrar =
+        ListenerAnnotationRegistrar(mockk(relaxed = true), mockk(relaxed = true))
 }

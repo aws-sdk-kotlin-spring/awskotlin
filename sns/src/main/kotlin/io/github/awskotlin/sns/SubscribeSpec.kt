@@ -13,7 +13,7 @@ import aws.sdk.kotlin.services.sns.subscribe
  */
 class SubscribeSpec internal constructor(
     private val client: SnsClient,
-    private val topicResolver: SnsTopicResolver,
+    private val topicResolver: TopicResolver,
     private val topicNameOrArn: String,
     private val protocol: String,
     private val endpoint: String,

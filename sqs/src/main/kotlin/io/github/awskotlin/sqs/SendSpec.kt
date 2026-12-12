@@ -15,8 +15,8 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  */
 class SendSpec internal constructor(
     private val client: SqsClient,
-    private val converter: SqsMessageConverter,
-    private val queueResolver: SqsQueueResolver,
+    private val converter: MessageConverter,
+    private val queueResolver: QueueResolver,
     private val queueNameOrUrl: String,
     private val payload: Any,
     private val delay: Duration?

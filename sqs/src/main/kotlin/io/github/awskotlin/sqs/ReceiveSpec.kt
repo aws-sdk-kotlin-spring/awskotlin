@@ -19,8 +19,8 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  *
  * [timeout] is clamped to 0..20 seconds for long polling; negative values throw
  * [SqsClientException] with [SqsClientException.Code.VALIDATION].
- * [SqsAcknowledgementMode.AUTO] deletes each message after successful conversion;
- * [SqsAcknowledgementMode.MANUAL] leaves messages in flight. Conversion failures are
+ * [AcknowledgementMode.AUTO] deletes each message after successful conversion;
+ * [AcknowledgementMode.MANUAL] leaves messages in flight. Conversion failures are
  * governed by [onConversionError]: with [ConversionErrorPolicy.FAIL] (the default) they
  * throw [SqsClientException] with [SqsClientException.Code.CONVERSION] and delete
  * nothing; with [ConversionErrorPolicy.SKIP] the failed messages are dropped from the
@@ -28,13 +28,13 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  */
 class ReceiveSpec<T : Any> internal constructor(
     private val client: SqsClient,
-    private val converter: SqsMessageConverter,
-    private val queueResolver: SqsQueueResolver,
+    private val converter: MessageConverter,
+    private val queueResolver: QueueResolver,
     private val queueNameOrUrl: String,
     private val targetType: Class<T>
 ) {
     private var timeout: Duration = 10.seconds
-    private var acknowledgement: SqsAcknowledgementMode = SqsAcknowledgementMode.AUTO
+    private var acknowledgement: AcknowledgementMode = AcknowledgementMode.AUTO
     private var maxMessages: Int = 10
     private var visibilityTimeout: Duration? = null
     private var conversionErrorPolicy: ConversionErrorPolicy = ConversionErrorPolicy.FAIL
@@ -42,8 +42,8 @@ class ReceiveSpec<T : Any> internal constructor(
     /** Sets the long-poll wait time (default 10 seconds, clamped to 0..20). */
     fun timeout(timeout: Duration): ReceiveSpec<T> = apply { this.timeout = timeout }
 
-    /** Sets the acknowledgement mode (default [SqsAcknowledgementMode.AUTO]). */
-    fun acknowledgement(acknowledgement: SqsAcknowledgementMode): ReceiveSpec<T> = apply {
+    /** Sets the acknowledgement mode (default [AcknowledgementMode.AUTO]). */
+    fun acknowledgement(acknowledgement: AcknowledgementMode): ReceiveSpec<T> = apply {
         this.acknowledgement = acknowledgement
     }
 
@@ -136,7 +136,7 @@ class ReceiveSpec<T : Any> internal constructor(
                 messageAttributes = message.messageAttributes ?: emptyMap()
             )
         }
-        if (acknowledgement == SqsAcknowledgementMode.AUTO) {
+        if (acknowledgement == AcknowledgementMode.AUTO) {
             messages.forEach { deleteSqsMessage(client, queueUrl, it.receiptHandle, queueNameOrUrl) }
         }
         return messages

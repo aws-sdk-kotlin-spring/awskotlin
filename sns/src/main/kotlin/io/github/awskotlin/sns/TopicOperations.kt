@@ -4,10 +4,10 @@ import aws.sdk.kotlin.services.sns.SnsClient
 
 /**
  * Topic-scoped SNS operations for runtime publish / subscribe. Obtained via
- * [SnsOperations.topic].
+ * [SnsTemplate.topic].
  *
- * Topic create / exists / delete live on [SnsOperations.createTopic],
- * [SnsOperations.topicExists], and [SnsOperations.deleteTopic].
+ * Topic create / exists / delete live on [SnsTemplate.createTopic],
+ * [SnsTemplate.topicExists], and [SnsTemplate.deleteTopic].
  *
  * The topic selector (name or ARN) is resolved lazily on the first terminal that needs an
  * ARN. An unresolvable topic name throws [SnsClientException] with
@@ -36,11 +36,11 @@ interface TopicOperations {
 }
 
 /**
- * Default [TopicOperations] backed by [SnsClient] and [SnsTopicResolver].
+ * Default [TopicOperations] backed by [SnsClient] and [TopicResolver].
  */
-class DefaultTopicOperations internal constructor(
+internal class DefaultTopicOperations(
     private val client: SnsClient,
-    private val topicResolver: SnsTopicResolver,
+    private val topicResolver: TopicResolver,
     private val topicNameOrArn: String
 ) : TopicOperations {
     override suspend fun publish(message: String, subject: String?, configure: PublishSpec.() -> Unit): PublishResult =

@@ -11,7 +11,7 @@ import aws.sdk.kotlin.services.s3.model.S3Exception as SdkS3Exception
  *
  * Runtime object I/O: [bucket] → [BucketOperations.key].
  * Administrative bucket ops (prefer CLI / console / IaC in production): [createBucket],
- * [bucketExists], [deleteBucket] — same naming as Spring Cloud AWS `S3Operations`.
+ * [bucketExists], [deleteBucket].
  */
 class S3Template(private val client: S3Client) {
     /** Returns operations scoped to [bucket]. No request is made. */

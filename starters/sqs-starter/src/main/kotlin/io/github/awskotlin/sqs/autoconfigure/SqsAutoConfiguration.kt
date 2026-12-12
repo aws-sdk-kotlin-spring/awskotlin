@@ -5,12 +5,11 @@ import aws.smithy.kotlin.runtime.auth.awscredentials.CredentialsProvider
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.sqs.KotlinxSqsMessageConverter
-import io.github.awskotlin.sqs.SqsMessageConverter
-import io.github.awskotlin.sqs.SqsQueueResolver
+import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
+import io.github.awskotlin.sqs.QueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
-import io.github.awskotlin.sqs.listener.SqsListenerAnnotationRegistrar
-import io.github.awskotlin.sqs.listener.SqsListenerConfig
+import io.github.awskotlin.sqs.listener.ListenerAnnotationRegistrar
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
@@ -22,15 +21,15 @@ import org.springframework.context.annotation.Bean
 
 /**
  * Auto-configuration for the AWS SDK for Kotlin SQS client, [SqsTemplate] and the
- * [SqsListenerAnnotationRegistrar] that runs `@SqsListener` methods.
+ * [ListenerAnnotationRegistrar] that runs `@SqsListener` methods.
  *
  * Disabled by either `awskotlin.enabled=false` or `awskotlin.sqs.enabled=false`
  * (both checked by the single property condition below). User-provided
- * [SqsClient]/[SqsMessageConverter]/[SqsQueueResolver]/[SqsTemplate]/
- * [SqsListenerAnnotationRegistrar] beans always win. Optional [SqsClientCustomizer]
+ * [SqsClient]/[MessageConverter]/[QueueResolver]/[SqsTemplate]/
+ * [ListenerAnnotationRegistrar] beans always win. Optional [SqsClientCustomizer]
  * beans refine the auto-configured client without replacing it.
  *
- * The default [SqsMessageConverter] is [KotlinxSqsMessageConverter] unless Jackson
+ * The default [MessageConverter] is [KotlinxMessageConverter] unless Jackson
  * auto-configuration already registered a converter (preferred-json-mapper is jackson
  * and a `JsonMapper` bean exists). That Jackson config is ordered before this class.
  */
@@ -70,15 +69,15 @@ class SqsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun sqsMessageConverter(): SqsMessageConverter = KotlinxSqsMessageConverter()
+    fun sqsMessageConverter(): MessageConverter = KotlinxMessageConverter()
 
     @Bean
     @ConditionalOnMissingBean
-    fun sqsQueueResolver(client: SqsClient): SqsQueueResolver = SqsQueueResolver(client)
+    fun sqsQueueResolver(client: SqsClient): QueueResolver = QueueResolver(client)
 
     @Bean
     @ConditionalOnMissingBean
-    fun sqsTemplate(client: SqsClient, converter: SqsMessageConverter, queueResolver: SqsQueueResolver): SqsTemplate =
+    fun sqsTemplate(client: SqsClient, converter: MessageConverter, queueResolver: QueueResolver): SqsTemplate =
         SqsTemplate(client, converter, queueResolver)
 
     companion object {
@@ -90,17 +89,15 @@ class SqsAutoConfiguration {
         @JvmStatic
         fun sqsListenerAnnotationRegistrar(
             template: SqsTemplate,
-            queueResolver: SqsQueueResolver,
+            queueResolver: QueueResolver,
             properties: SqsProperties
-        ): SqsListenerAnnotationRegistrar = SqsListenerAnnotationRegistrar(
+        ): ListenerAnnotationRegistrar = ListenerAnnotationRegistrar(
             template = template,
             queueResolver = queueResolver,
-            config = SqsListenerConfig(
-                autoStartup = properties.listener.autoStartup,
-                maxConcurrentMessages = properties.listener.maxConcurrentMessages,
-                pollTime = properties.listener.pollTime,
-                shutdownTimeout = properties.listener.shutdownTimeout
-            )
+            autoStartup = properties.listener.autoStartup,
+            maxConcurrentMessages = properties.listener.maxConcurrentMessages,
+            pollTime = properties.listener.pollTime,
+            shutdownTimeout = properties.listener.shutdownTimeout
         )
     }
 }

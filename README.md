@@ -47,7 +47,7 @@ Send and receive messages with the auto-configured `SqsTemplate`:
 ```kotlin
 @Service
 class OrderMessaging(private val sqs: SqsTemplate) {
-    suspend fun send(event: OrderEvent) = sqs.queue("orders").message(event).send()
+    suspend fun send(event: OrderEvent) = sqs.queue("orders").send(event)
 }
 
 @Component
@@ -73,10 +73,10 @@ See the [examples](https://github.com/aws-sdk-kotlin-spring/examples) repository
 | Component | Version |
 | --- | --- |
 | Spring Boot | 4.2.0 |
-| Kotlin | 2.4.21 |
-| AWS SDK for Kotlin | 1.9.51 (`aws.sdk.kotlin:bom`) |
+| Kotlin | 2.5.0 |
+| AWS SDK for Kotlin | 1.9.54 (`aws.sdk.kotlin:bom`) |
 | Java | 21 |
-| Gradle | 9.9.2 |
+| Gradle | 9.9.3 |
 
 ## Building
 

@@ -12,7 +12,7 @@ import aws.sdk.kotlin.services.sns.publish
  */
 class PublishSpec internal constructor(
     private val client: SnsClient,
-    private val topicResolver: SnsTopicResolver,
+    private val topicResolver: TopicResolver,
     private val topicNameOrArn: String,
     private val message: String,
     private val subject: String?

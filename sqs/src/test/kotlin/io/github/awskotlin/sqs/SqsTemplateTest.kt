@@ -246,7 +246,7 @@ class SqsTemplateTest {
             ReceiveMessageResponse { messages = listOf(sdkMessage(orderJson)) }
 
         val result = template.queue(queueName).receive(Order::class.java)
-            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .acknowledgement(AcknowledgementMode.MANUAL)
             .singleOrNull()
 
         result!!.payload shouldBe Order("o-1", 2)
@@ -284,7 +284,7 @@ class SqsTemplateTest {
 
         val result = template.queue(queueName).receive(Order::class.java)
             .onConversionError(ConversionErrorPolicy.SKIP)
-            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .acknowledgement(AcknowledgementMode.MANUAL)
             .list()
 
         result.map { it.messageId } shouldBe listOf("m-1")
@@ -414,7 +414,7 @@ class SqsTemplateTest {
             ReceiveMessageResponse { messages = listOf(sdkMessage(orderJson)) }
 
         val result = template.queue(queueName).receive<Order>()
-            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .acknowledgement(AcknowledgementMode.MANUAL)
             .singleOrNull()
 
         result!!.payload shouldBe Order("o-1", 2)

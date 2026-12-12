@@ -10,13 +10,13 @@ import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
  *
  * Runtime send / receive / ack: [queue].
  * Administrative queue ops (prefer CLI / console / IaC in production): [createQueue],
- * [queueExists], [deleteQueue]. Spring Cloud AWS keeps create off `SqsTemplate` (listener
- * `QueueNotFoundStrategy.CREATE`); this library exposes explicit admin methods instead.
+ * [queueExists], [deleteQueue]. Queue creation is explicit; a missing queue fails the call
+ * instead of being created implicitly.
  */
 class SqsTemplate(
     private val client: SqsClient,
-    private val converter: SqsMessageConverter = KotlinxSqsMessageConverter(),
-    private val queueResolver: SqsQueueResolver = SqsQueueResolver(client)
+    private val converter: MessageConverter = KotlinxMessageConverter(),
+    private val queueResolver: QueueResolver = QueueResolver(client)
 ) {
     /** Returns runtime operations scoped to [queueNameOrUrl]. No request is made. */
     fun queue(queueNameOrUrl: String): QueueOperations =

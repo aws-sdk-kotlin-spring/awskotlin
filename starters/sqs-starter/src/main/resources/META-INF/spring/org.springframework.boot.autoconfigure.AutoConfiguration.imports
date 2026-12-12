@@ -1,2 +1,2 @@
-io.github.awskotlin.sqs.autoconfigure.SqsJacksonMessageConverterAutoConfiguration
+io.github.awskotlin.sqs.autoconfigure.JacksonMessageConverterAutoConfiguration
 io.github.awskotlin.sqs.autoconfigure.SqsAutoConfiguration

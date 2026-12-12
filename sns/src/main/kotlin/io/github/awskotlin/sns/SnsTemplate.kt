@@ -12,21 +12,17 @@ import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
  *
  * Runtime publish / subscribe: [topic].
  * Administrative topic ops (prefer CLI / console / IaC in production): [createTopic],
- * [topicExists], [deleteTopic] — aligned with Spring Cloud AWS naming (`topicExists`).
+ * [topicExists], [deleteTopic].
  */
-class SnsTemplate(
-    private val client: SnsClient,
-    private val topicResolver: SnsTopicResolver = SnsTopicResolver(client)
-) : SnsOperations {
+class SnsTemplate(private val client: SnsClient, private val topicResolver: TopicResolver = TopicResolver(client)) {
     /** Returns runtime operations scoped to [topicNameOrArn]. No request is made. */
-    override fun topic(topicNameOrArn: String): TopicOperations =
-        DefaultTopicOperations(client, topicResolver, topicNameOrArn)
+    fun topic(topicNameOrArn: String): TopicOperations = DefaultTopicOperations(client, topicResolver, topicNameOrArn)
 
     /**
      * Creates a topic named [name]; options via [configure] ([CreateTopicSpec]).
      * Idempotent for an existing topic name. Used by SNS→SQS fan-out initializers.
      */
-    override suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit): String =
+    suspend fun createTopic(name: String, configure: CreateTopicSpec.() -> Unit = {}): String =
         CreateTopicSpec(client, name).apply(configure).execute()
 
     /**
@@ -35,7 +31,7 @@ class SnsTemplate(
      * become [SnsClientException.Code.OPERATION]. Stale resolver cache entries are invalidated
      * on [NotFoundException].
      */
-    override suspend fun topicExists(topicNameOrArn: String): Boolean = try {
+    suspend fun topicExists(topicNameOrArn: String): Boolean = try {
         val topicArn = topicResolver.resolve(topicNameOrArn)
         client.getTopicAttributes { this.topicArn = topicArn }
         true
@@ -53,7 +49,7 @@ class SnsTemplate(
     }
 
     /** Deletes the topic identified by [topicNameOrArn]. */
-    override suspend fun deleteTopic(topicNameOrArn: String) {
+    suspend fun deleteTopic(topicNameOrArn: String) {
         val topicArn = topicResolver.resolve(topicNameOrArn)
         try {
             client.deleteTopic { this.topicArn = topicArn }
@@ -75,7 +71,7 @@ class SnsTemplate(
     }
 
     /** Cancels the subscription identified by [subscriptionArn]. */
-    override suspend fun unsubscribe(subscriptionArn: String) {
+    suspend fun unsubscribe(subscriptionArn: String) {
         client.unsubscribe { this.subscriptionArn = subscriptionArn }
     }
 }

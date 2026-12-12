@@ -1,8 +1,8 @@
 package io.github.awskotlin.core.autoconfigure
 
 import aws.smithy.kotlin.runtime.auth.awscredentials.CredentialsProvider
-import io.github.awskotlin.core.AwsKotlinCredentialsProviderFactory
 import io.github.awskotlin.core.AwsKotlinProperties
+import io.github.awskotlin.core.CredentialsProviderFactory
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -24,5 +24,5 @@ class AwsKotlinAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(CredentialsProvider::class)
     fun awsKotlinCredentialsProvider(properties: AwsKotlinProperties): CredentialsProvider =
-        AwsKotlinCredentialsProviderFactory.create(properties)
+        CredentialsProviderFactory.create(properties)
 }

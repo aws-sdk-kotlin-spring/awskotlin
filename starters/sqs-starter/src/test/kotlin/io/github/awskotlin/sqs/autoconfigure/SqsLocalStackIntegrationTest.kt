@@ -5,7 +5,7 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.createQueue
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.sqs.SqsAcknowledgementMode
+import io.github.awskotlin.sqs.AcknowledgementMode
 import io.github.awskotlin.sqs.SqsClientException
 import io.github.awskotlin.sqs.SqsTemplate
 import io.github.awskotlin.sqs.listener.Acknowledge
@@ -106,7 +106,7 @@ class SqsLocalStackIntegrationTest {
 
         val first = operations.receive(String::class.java)
             .timeout(10.seconds)
-            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .acknowledgement(AcknowledgementMode.MANUAL)
             .singleOrNull()
         first.shouldNotBeNull().payload shouldBe "hello-manual"
 
@@ -114,7 +114,7 @@ class SqsLocalStackIntegrationTest {
         operations.reject(first)
         val redelivered = operations.receive(String::class.java)
             .timeout(10.seconds)
-            .acknowledgement(SqsAcknowledgementMode.MANUAL)
+            .acknowledgement(AcknowledgementMode.MANUAL)
             .singleOrNull()
         redelivered.shouldNotBeNull().payload shouldBe "hello-manual"
         redelivered.messageId shouldBe first.messageId

@@ -38,11 +38,11 @@ class ListObjectsSpec internal constructor(
     fun startAfter(key: String): ListObjectsSpec = apply { startAfter = key }
 
     /** Executes a single ListObjectsV2 request and returns the mapped page. */
-    suspend fun page(): S3Page = fetch(null)
+    suspend fun page(): ObjectPage = fetch(null)
 
     /**
      * Returns a cold flow of all objects matching the configured options. Each page is requested
-     * lazily on collection; the flow follows [S3Page.nextContinuationToken] and completes after
+     * lazily on collection; the flow follows [ObjectPage.nextContinuationToken] and completes after
      * the final page.
      */
     fun flow(): Flow<S3Object> = flow {
@@ -54,7 +54,7 @@ class ListObjectsSpec internal constructor(
         } while (token != null)
     }
 
-    private suspend fun fetch(token: String?): S3Page {
+    private suspend fun fetch(token: String?): ObjectPage {
         val response = try {
             client.listObjectsV2 {
                 bucket = this@ListObjectsSpec.bucket
@@ -77,7 +77,7 @@ class ListObjectsSpec internal constructor(
                     )
             }
         }
-        return S3Page(
+        return ObjectPage(
             contents = response.contents.orEmpty(),
             commonPrefixes = response.commonPrefixes.orEmpty().mapNotNull { it.prefix },
             nextContinuationToken = response.nextContinuationToken,

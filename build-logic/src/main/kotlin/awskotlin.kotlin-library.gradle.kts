@@ -30,11 +30,16 @@ base {
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val springBootVersion = libs.findVersion("springboot").get().requiredVersion
+val kotlinVersion = libs.findVersion("kotlin").get().requiredVersion
 val javaVersion = libs.findVersion("java").get().requiredVersion.toInt()
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion")
+        // Spring Boot 4.2 pins kotlin.version to 2.4.21, including kotlin-compiler-embeddable.
+        // Kotlin 2.5's build-tools implementation requires ClassLoadersCache from the 2.5.0 compiler jar.
+        mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion") {
+            bomProperty("kotlin.version", kotlinVersion)
+        }
     }
 }
 
@@ -138,7 +143,7 @@ afterEvaluate {
                 )
             ) {
                 useVersion("2.2.21")
-                because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4.x")
+                because("ktlint 1.8.0 is not compatible with kotlin-compiler-embeddable 2.4+")
             }
         }
     }

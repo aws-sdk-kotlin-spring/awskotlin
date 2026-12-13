@@ -1,5 +1,6 @@
 package io.github.awskotlin.sns
 
+import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import io.github.awskotlin.sqs.MessageConverter
 import io.github.awskotlin.sqs.SqsClientException
 import kotlinx.serialization.SerializationException
@@ -9,10 +10,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.Base64
 
 /**
- * [MessageConverter] decorator that deserializes SQS bodies as [Notification]
- * envelopes when the receive / `@SqsListener` target type is [Notification].
+ * [MessageConverter] decorator that deserializes SQS bodies as [SnsNotification]
+ * envelopes when the receive / `@SqsListener` target type is [SnsNotification].
  *
  * All other conversions (and all [toBody] calls) are delegated. Envelope parse failures are
  * rethrown as [SqsClientException] with [SqsClientException.Code.CONVERSION] (cause is
@@ -28,7 +30,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
     override fun toBody(payload: Any): String = delegate.toBody(payload)
 
     override fun <T : Any> fromBody(body: String, targetType: Class<T>): T {
-        if (targetType != Notification::class.java) {
+        if (targetType != SnsNotification::class.java) {
             return delegate.fromBody(body, targetType)
         }
         return try {
@@ -45,7 +47,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
 
     /** Parses the SNS JSON notification envelope delivered in an SQS message body. */
     private inner class EnvelopeParser {
-        fun parse(body: String): Notification {
+        fun parse(body: String): SnsNotification {
             val root =
                 try {
                     Json.parseToJsonElement(body)
@@ -69,7 +71,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
                         SnsClientException.Code.PARSE,
                         "Unknown SNS notification Type '$rawType'"
                     )
-            return Notification(
+            return SnsNotification(
                 type = type,
                 messageId = requiredText(root, "MessageId"),
                 topicArn = requiredText(root, "TopicArn"),
@@ -86,7 +88,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
             )
         }
 
-        private fun parseMessageAttributes(root: JsonObject): Map<String, NotificationMessageAttribute> {
+        private fun parseMessageAttributes(root: JsonObject): Map<String, MessageAttributeValue> {
             val element = root["MessageAttributes"] ?: return emptyMap()
             if (element !is JsonObject) {
                 throw SnsClientException(
@@ -117,8 +119,30 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
                             SnsClientException.Code.PARSE,
                             "SNS notification MessageAttributes['$name'] is missing string field 'Value'"
                         )
-                NotificationMessageAttribute(type = type, value = attrValue)
+                toMessageAttribute(name, type, attrValue)
             }
+        }
+
+        private fun toMessageAttribute(name: String, type: String, value: String): MessageAttributeValue {
+            val binary = type == "Binary" || type.startsWith("Binary.")
+            return MessageAttributeValue {
+                dataType = type
+                if (binary) {
+                    binaryValue = decodeBinaryAttribute(name, value)
+                } else {
+                    stringValue = value
+                }
+            }
+        }
+
+        private fun decodeBinaryAttribute(name: String, value: String): ByteArray = try {
+            Base64.getDecoder().decode(value)
+        } catch (e: IllegalArgumentException) {
+            throw SnsClientException(
+                SnsClientException.Code.PARSE,
+                "SNS notification MessageAttributes['$name'] has a Binary Value that is not valid Base64",
+                e
+            )
         }
 
         private fun requiredText(root: JsonObject, field: String): String {

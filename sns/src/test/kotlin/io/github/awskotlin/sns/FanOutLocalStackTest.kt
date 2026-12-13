@@ -102,7 +102,7 @@ class FanOutLocalStackTest {
             val body = receiveBody(fanOut.queueUrl)
             val notification =
                 NotificationMessageConverter(KotlinxMessageConverter())
-                    .fromBody(body, Notification::class.java)
+                    .fromBody(body, SnsNotification::class.java)
 
             notification.type shouldBe NotificationType.Notification
             notification.message shouldBe "hello fan-out"

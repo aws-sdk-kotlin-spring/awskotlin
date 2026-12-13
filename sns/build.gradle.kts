@@ -8,6 +8,7 @@ dependencies {
     api(platform(libs.awsSdkKotlinBom))
     api(libs.awsSdkKotlinSns)
     api(libs.awsSdkKotlinSqs)
+    api(project(":model"))
     compileOnly(project(":sqs"))
     implementation(libs.bundles.kotlin)
     implementation(libs.kotlinxSerializationJson)

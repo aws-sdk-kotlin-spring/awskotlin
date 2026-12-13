@@ -1,4 +1,4 @@
-package io.github.awskotlin.sqs
+package io.github.awskotlin.model
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -38,34 +38,30 @@ class KotlinxMessageConverterTest {
     }
 
     @Test
-    fun `serialization failure throws SqsClientException CONVERSION`() {
+    fun `serialization failure throws MessageConversionException`() {
         val cyclic = mutableListOf<Any>()
         cyclic.add(cyclic)
-        val thrown = shouldThrow<SqsClientException> { converter.toBody(cyclic) }
-        thrown.code shouldBe SqsClientException.Code.CONVERSION
+        val thrown = shouldThrow<MessageConversionException> { converter.toBody(cyclic) }
         // Star-projected generic payloads fail serializer lookup with IllegalArgumentException
         // (SerializationException, its subclass, is used for other serialization errors).
         thrown.cause.shouldBeInstanceOf<IllegalArgumentException>()
     }
 
     @Test
-    fun `non-serializable payload throws SqsClientException CONVERSION`() {
-        val thrown = shouldThrow<SqsClientException> { converter.toBody(NotSerializable("x")) }
-        thrown.code shouldBe SqsClientException.Code.CONVERSION
+    fun `non-serializable payload throws MessageConversionException`() {
+        val thrown = shouldThrow<MessageConversionException> { converter.toBody(NotSerializable("x")) }
         thrown.cause.shouldBeInstanceOf<SerializationException>()
     }
 
     @Test
-    fun `deserialization failure throws SqsClientException CONVERSION`() {
-        val thrown = shouldThrow<SqsClientException> { converter.fromBody("{not json", Order::class.java) }
-        thrown.code shouldBe SqsClientException.Code.CONVERSION
+    fun `deserialization failure throws MessageConversionException`() {
+        val thrown = shouldThrow<MessageConversionException> { converter.fromBody("{not json", Order::class.java) }
         thrown.cause.shouldBeInstanceOf<SerializationException>()
     }
 
     @Test
-    fun `null JSON body throws SqsClientException CONVERSION`() {
-        val thrown = shouldThrow<SqsClientException> { converter.fromBody("null", Order::class.java) }
-        thrown.code shouldBe SqsClientException.Code.CONVERSION
+    fun `null JSON body throws MessageConversionException`() {
+        shouldThrow<MessageConversionException> { converter.fromBody("null", Order::class.java) }
     }
 }
 

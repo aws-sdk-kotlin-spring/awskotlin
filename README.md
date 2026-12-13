@@ -7,6 +7,7 @@ AWS SDK for Kotlin integration with Spring Boot: fluent, coroutine-friendly temp
 ## Modules
 
 - `awskotlin-core`: shared auto-configuration, `awskotlin.*` configuration properties, and credentials provider support.
+- `awskotlin-model`: shared `Message`, `Header`, and message converters used by SQS and SNS.
 - `awskotlin-s3`: `S3Template` with bucket- and object-scoped operations.
 - `awskotlin-secrets-manager`: `SecretsManagerTemplate` for secret retrieval.
 - `awskotlin-sqs`: `SqsTemplate`, `@SqsListener` annotation-driven listeners, and a kotlinx.serialization message converter.

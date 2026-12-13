@@ -5,8 +5,8 @@ import aws.smithy.kotlin.runtime.auth.awscredentials.CredentialsProvider
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.sqs.KotlinxMessageConverter
-import io.github.awskotlin.sqs.MessageConverter
+import io.github.awskotlin.model.KotlinxMessageConverter
+import io.github.awskotlin.model.MessageConverter
 import io.github.awskotlin.sqs.QueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
 import io.github.awskotlin.sqs.listener.ListenerAnnotationRegistrar

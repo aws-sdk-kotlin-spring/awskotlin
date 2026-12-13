@@ -9,7 +9,6 @@ import aws.sdk.kotlin.services.sns.model.GetTopicAttributesRequest
 import aws.sdk.kotlin.services.sns.model.GetTopicAttributesResponse
 import aws.sdk.kotlin.services.sns.model.ListTopicsRequest
 import aws.sdk.kotlin.services.sns.model.ListTopicsResponse
-import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sns.model.NotFoundException
 import aws.sdk.kotlin.services.sns.model.PublishRequest
 import aws.sdk.kotlin.services.sns.model.PublishResponse
@@ -18,6 +17,7 @@ import aws.sdk.kotlin.services.sns.model.SubscribeResponse
 import aws.sdk.kotlin.services.sns.model.Topic
 import aws.sdk.kotlin.services.sns.model.UnsubscribeRequest
 import aws.sdk.kotlin.services.sns.model.UnsubscribeResponse
+import io.github.awskotlin.model.Header
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -26,6 +26,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.Serializable
 import org.junit.jupiter.api.Test
 import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
 
@@ -67,11 +68,7 @@ class SnsTemplateTest {
         coEvery { client.publish(capture(request)) } returns PublishResponse { }
         val attributes =
             mapOf(
-                "eventType" to
-                    MessageAttributeValue {
-                        dataType = "String"
-                        stringValue = "order.created"
-                    }
+                "eventType" to Header(dataType = "String", stringValue = "order.created")
             )
 
         template.topic(topicArn).publish("hello") {
@@ -80,7 +77,7 @@ class SnsTemplateTest {
         }
 
         request.captured.messageStructure shouldBe "json"
-        request.captured.messageAttributes shouldBe attributes
+        request.captured.messageAttributes shouldBe attributes.toSnsAttributes()
     }
 
     @Test
@@ -353,4 +350,17 @@ class SnsTemplateTest {
         thrown.code shouldBe SnsClientException.Code.OPERATION
         thrown.cause shouldBe failure
     }
+
+    @Test
+    fun `publish serializes a non-string payload`() = runTest {
+        val request = slot<PublishRequest>()
+        coEvery { client.publish(capture(request)) } returns PublishResponse { messageId = "msg-1" }
+
+        template.topic(topicArn).publish(PublishedOrder(7))
+
+        request.captured.message shouldBe """{"orderId":7}"""
+    }
 }
+
+@Serializable
+data class PublishedOrder(val orderId: Int)

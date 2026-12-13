@@ -20,6 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "awskotlin"
 include("core")
+include("model")
 include("s3")
 include("secrets-manager")
 include("sns")

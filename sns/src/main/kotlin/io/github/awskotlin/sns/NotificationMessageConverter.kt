@@ -1,6 +1,7 @@
 package io.github.awskotlin.sns
 
-import io.github.awskotlin.sqs.MessageConverter
+import io.github.awskotlin.model.Header
+import io.github.awskotlin.model.MessageConverter
 import io.github.awskotlin.sqs.SqsClientException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -86,7 +87,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
             )
         }
 
-        private fun parseMessageAttributes(root: JsonObject): Map<String, NotificationMessageAttribute> {
+        private fun parseMessageAttributes(root: JsonObject): Map<String, Header> {
             val element = root["MessageAttributes"] ?: return emptyMap()
             if (element !is JsonObject) {
                 throw SnsClientException(
@@ -117,7 +118,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
                             SnsClientException.Code.PARSE,
                             "SNS notification MessageAttributes['$name'] is missing string field 'Value'"
                         )
-                NotificationMessageAttribute(type = type, value = attrValue)
+                Header(dataType = type, stringValue = attrValue)
             }
         }
 

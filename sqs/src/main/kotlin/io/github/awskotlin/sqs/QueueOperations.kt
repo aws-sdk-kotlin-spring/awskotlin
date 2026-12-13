@@ -8,6 +8,7 @@ import aws.sdk.kotlin.services.sqs.model.DeleteMessageBatchRequestEntry
 import aws.sdk.kotlin.services.sqs.model.MessageNotInflight
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
+import io.github.awskotlin.model.MessageConverter
 import kotlin.time.Duration
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 

@@ -1,4 +1,4 @@
-package io.github.awskotlin.sqs
+package io.github.awskotlin.model
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -10,8 +10,8 @@ import kotlin.reflect.full.starProjectedType
  * String payloads pass through unchanged in both directions; all other payloads are
  * serialized/deserialized as JSON with runtime serializers resolved from the payload or
  * target class, so non-String payload types must be `@Serializable`. Unknown JSON fields
- * are ignored when reading. Conversion failures are wrapped in [SqsClientException] with
- * [SqsClientException.Code.CONVERSION] and the serialization error preserved as the cause.
+ * are ignored when reading. Conversion failures are wrapped in [MessageConversionException]
+ * and the serialization error is preserved as the cause.
  */
 class KotlinxMessageConverter(private val json: Json = Json { ignoreUnknownKeys = true }) : MessageConverter {
     override fun toBody(payload: Any): String {
@@ -21,8 +21,7 @@ class KotlinxMessageConverter(private val json: Json = Json { ignoreUnknownKeys 
         } catch (e: IllegalArgumentException) {
             // SerializationException (serializer lookup and encoding errors) extends
             // IllegalArgumentException; star-projected generic payloads fail lookup here too.
-            throw SqsClientException(
-                SqsClientException.Code.CONVERSION,
+            throw MessageConversionException(
                 "Failed to serialize payload of type ${payload.javaClass.name} to a message body",
                 e
             )
@@ -37,18 +36,16 @@ class KotlinxMessageConverter(private val json: Json = Json { ignoreUnknownKeys 
         return try {
             val value =
                 json.decodeFromString(serializer(targetType.kotlin.starProjectedType), body)
-                    ?: throw SqsClientException(
-                        SqsClientException.Code.CONVERSION,
+                    ?: throw MessageConversionException(
                         "Message body converted to null for type ${targetType.name}"
                     )
 
             @Suppress("UNCHECKED_CAST")
             value as T
-        } catch (e: SqsClientException) {
+        } catch (e: MessageConversionException) {
             throw e
         } catch (e: IllegalArgumentException) {
-            throw SqsClientException(
-                SqsClientException.Code.CONVERSION,
+            throw MessageConversionException(
                 "Failed to deserialize message body to ${targetType.name}",
                 e
             )

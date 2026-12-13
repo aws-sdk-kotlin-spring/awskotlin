@@ -12,7 +12,7 @@ import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
 import aws.sdk.kotlin.services.sqs.receiveMessage
 import aws.sdk.kotlin.services.sqs.setQueueAttributes
 import aws.smithy.kotlin.runtime.net.url.Url
-import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.model.KotlinxMessageConverter
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking

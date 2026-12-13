@@ -5,6 +5,8 @@ import aws.sdk.kotlin.services.sns.deleteTopic
 import aws.sdk.kotlin.services.sns.getTopicAttributes
 import aws.sdk.kotlin.services.sns.model.NotFoundException
 import aws.sdk.kotlin.services.sns.unsubscribe
+import io.github.awskotlin.model.KotlinxMessageConverter
+import io.github.awskotlin.model.MessageConverter
 import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
 
 /**
@@ -14,9 +16,14 @@ import aws.sdk.kotlin.services.sns.model.SnsException as SdkSnsException
  * Administrative topic ops (prefer CLI / console / IaC in production): [createTopic],
  * [topicExists], [deleteTopic].
  */
-class SnsTemplate(private val client: SnsClient, private val topicResolver: TopicResolver = TopicResolver(client)) {
+class SnsTemplate(
+    private val client: SnsClient,
+    private val topicResolver: TopicResolver = TopicResolver(client),
+    private val converter: MessageConverter = KotlinxMessageConverter()
+) {
     /** Returns runtime operations scoped to [topicNameOrArn]. No request is made. */
-    fun topic(topicNameOrArn: String): TopicOperations = DefaultTopicOperations(client, topicResolver, topicNameOrArn)
+    fun topic(topicNameOrArn: String): TopicOperations =
+        DefaultTopicOperations(client, topicResolver, converter, topicNameOrArn)
 
     /**
      * Creates a topic named [name]; options via [configure] ([CreateTopicSpec]).

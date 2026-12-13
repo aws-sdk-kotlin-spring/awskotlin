@@ -1,6 +1,7 @@
 package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.services.sns.SnsClient
+import io.github.awskotlin.model.MessageConverter
 
 /**
  * Topic-scoped SNS operations for runtime publish / subscribe. Obtained via
@@ -15,11 +16,12 @@ import aws.sdk.kotlin.services.sns.SnsClient
  */
 interface TopicOperations {
     /**
-     * Publishes [message] to the topic; the commonly-used [subject] is a direct parameter,
+     * Publishes [payload] to the topic; the commonly-used [subject] is a direct parameter,
      * and the remaining options are set by calling the option methods in the optional
-     * trailing [configure] lambda ([PublishSpec] receiver).
+     * trailing [configure] lambda ([PublishSpec] receiver). A [String] payload is sent
+     * unchanged. Any other payload is serialized by the template [MessageConverter].
      */
-    suspend fun publish(message: String, subject: String? = null, configure: PublishSpec.() -> Unit = {}): PublishResult
+    suspend fun publish(payload: Any, subject: String? = null, configure: PublishSpec.() -> Unit = {}): PublishResult
 
     /**
      * Subscribes [endpoint] using [protocol] (for example `email`, `sqs`, `https`); the
@@ -41,10 +43,11 @@ interface TopicOperations {
 internal class DefaultTopicOperations(
     private val client: SnsClient,
     private val topicResolver: TopicResolver,
+    private val converter: MessageConverter,
     private val topicNameOrArn: String
 ) : TopicOperations {
-    override suspend fun publish(message: String, subject: String?, configure: PublishSpec.() -> Unit): PublishResult =
-        PublishSpec(client, topicResolver, topicNameOrArn, message, subject).apply(configure).execute()
+    override suspend fun publish(payload: Any, subject: String?, configure: PublishSpec.() -> Unit): PublishResult =
+        PublishSpec(client, topicResolver, converter, topicNameOrArn, payload, subject).apply(configure).execute()
 
     override suspend fun subscribe(
         protocol: String,

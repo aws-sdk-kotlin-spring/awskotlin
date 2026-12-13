@@ -4,6 +4,8 @@ import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.model.MessageSystemAttributeName
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.receiveMessage
+import io.github.awskotlin.model.MessageConversionException
+import io.github.awskotlin.model.MessageConverter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration
@@ -122,10 +124,13 @@ class ReceiveSpec<T : Any> internal constructor(
             val body = message.body ?: ""
             val payload = try {
                 converter.fromBody(body, targetType)
-            } catch (e: SqsClientException) {
-                if (e.code != SqsClientException.Code.CONVERSION) throw e
+            } catch (e: MessageConversionException) {
                 if (conversionErrorPolicy == ConversionErrorPolicy.SKIP) return@mapNotNull null
-                throw e
+                throw SqsClientException(
+                    SqsClientException.Code.CONVERSION,
+                    e.message ?: "Failed to deserialize message body to ${targetType.name}",
+                    e
+                )
             }
             SqsMessage(
                 payload = payload,
@@ -133,7 +138,7 @@ class ReceiveSpec<T : Any> internal constructor(
                 receiptHandle = message.receiptHandle ?: "",
                 body = body,
                 attributes = message.attributes?.mapKeys { it.key.value } ?: emptyMap(),
-                messageAttributes = message.messageAttributes ?: emptyMap()
+                messageAttributes = message.messageAttributes?.toHeaders() ?: emptyMap()
             )
         }
         if (acknowledgement == AcknowledgementMode.AUTO) {

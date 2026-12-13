@@ -24,10 +24,10 @@ class NotificationMessageConverterTest {
     private val topicArn = "arn:aws:sns:us-east-1:123456789012:my-topic"
     private val converter = NotificationMessageConverter(KotlinxMessageConverter())
 
-    private fun parse(body: String): Notification = converter.fromBody(body, Notification::class.java)
+    private fun parse(body: String): SnsNotification = converter.fromBody(body, SnsNotification::class.java)
 
     @Test
-    fun `fromBody parses Notification envelope with all fields`() {
+    fun `fromBody parses SnsNotification envelope with all fields`() {
         val body =
             """
             {
@@ -47,7 +47,7 @@ class NotificationMessageConverterTest {
         val notification = parse(body)
 
         notification shouldBe
-            Notification(
+            SnsNotification(
                 type = NotificationType.Notification,
                 messageId = "msg-1",
                 topicArn = topicArn,
@@ -204,7 +204,7 @@ class NotificationMessageConverterTest {
     }
 
     @Test
-    fun `minimal Notification leaves optional fields null`() {
+    fun `minimal SnsNotification leaves optional fields null`() {
         val body =
             """
             {"Type":"Notification","MessageId":"msg-5","TopicArn":"$topicArn","Message":"only-required"}
@@ -293,7 +293,7 @@ class NotificationMessageConverterTest {
     }
 
     @Test
-    fun `fromBody does not call delegate for Notification`() {
+    fun `fromBody does not call delegate for SnsNotification`() {
         val delegate = mockk<MessageConverter>()
         val notification =
             NotificationMessageConverter(delegate).fromBody(
@@ -306,7 +306,7 @@ class NotificationMessageConverterTest {
                   "Subject": "greeting"
                 }
                 """.trimIndent(),
-                Notification::class.java
+                SnsNotification::class.java
             )
 
         notification.message shouldBe "hello"
@@ -314,7 +314,7 @@ class NotificationMessageConverterTest {
     }
 
     @Test
-    fun `fromBody delegates non-Notification types`() {
+    fun `fromBody delegates non-SnsNotification types`() {
         converter.fromBody("plain", String::class.java) shouldBe "plain"
     }
 

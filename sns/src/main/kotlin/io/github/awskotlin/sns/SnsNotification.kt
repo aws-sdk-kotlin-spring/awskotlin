@@ -13,7 +13,7 @@ import kotlinx.serialization.serializer
  * `Subject`, `Timestamp`, `SignatureVersion`, `Signature`, `SigningCertURL`,
  * `UnsubscribeURL`, `Token`, `SequenceNumber` and `MessageAttributes`.
  * Obtain instances via [NotificationMessageConverter] when receiving from SQS
- * (for example an `@SqsListener` parameter of type [Notification]).
+ * (for example an `@SqsListener` parameter of type [SnsNotification]).
  *
  * Decode a JSON [message] body with [decodeMessage] when the published payload is structured.
  *
@@ -34,7 +34,7 @@ import kotlinx.serialization.serializer
  * @property sequenceNumber FIFO sequence number when present on the envelope.
  * @property messageAttributes SNS [MessageAttributeValue]s from the envelope (empty when absent).
  */
-data class Notification(
+data class SnsNotification(
     val type: NotificationType,
     val messageId: String,
     val topicArn: String,

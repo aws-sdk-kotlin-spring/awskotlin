@@ -13,8 +13,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.Base64
 
 /**
- * [MessageConverter] decorator that deserializes SQS bodies as [Notification]
- * envelopes when the receive / `@SqsListener` target type is [Notification].
+ * [MessageConverter] decorator that deserializes SQS bodies as [SnsNotification]
+ * envelopes when the receive / `@SqsListener` target type is [SnsNotification].
  *
  * All other conversions (and all [toBody] calls) are delegated. Envelope parse failures are
  * rethrown as [SqsClientException] with [SqsClientException.Code.CONVERSION] (cause is
@@ -30,7 +30,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
     override fun toBody(payload: Any): String = delegate.toBody(payload)
 
     override fun <T : Any> fromBody(body: String, targetType: Class<T>): T {
-        if (targetType != Notification::class.java) {
+        if (targetType != SnsNotification::class.java) {
             return delegate.fromBody(body, targetType)
         }
         return try {
@@ -47,7 +47,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
 
     /** Parses the SNS JSON notification envelope delivered in an SQS message body. */
     private inner class EnvelopeParser {
-        fun parse(body: String): Notification {
+        fun parse(body: String): SnsNotification {
             val root =
                 try {
                     Json.parseToJsonElement(body)
@@ -71,7 +71,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
                         SnsClientException.Code.PARSE,
                         "Unknown SNS notification Type '$rawType'"
                     )
-            return Notification(
+            return SnsNotification(
                 type = type,
                 messageId = requiredText(root, "MessageId"),
                 topicArn = requiredText(root, "TopicArn"),

@@ -18,7 +18,7 @@ import aws.sdk.kotlin.services.sqs.setQueueAttributes
  * this topic via an `aws:SourceArn` condition.
  *
  * With [rawMessageDelivery] `false` (the default) the queue receives the SNS JSON envelope,
- * convertible to [Notification] via [NotificationMessageConverter]; with `true` it receives
+ * convertible to [SnsNotification] via [NotificationMessageConverter]; with `true` it receives
  * the published body unchanged.
  */
 suspend fun initializeFanOut(

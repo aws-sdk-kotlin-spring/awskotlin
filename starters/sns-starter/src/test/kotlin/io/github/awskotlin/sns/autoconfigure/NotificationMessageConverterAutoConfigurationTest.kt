@@ -1,8 +1,8 @@
 package io.github.awskotlin.sns.autoconfigure
 
-import io.github.awskotlin.sns.Notification
 import io.github.awskotlin.sns.NotificationMessageConverter
 import io.github.awskotlin.sns.NotificationType
+import io.github.awskotlin.sns.SnsNotification
 import io.github.awskotlin.sqs.KotlinxMessageConverter
 import io.github.awskotlin.sqs.MessageConverter
 import io.kotest.matchers.shouldBe
@@ -31,12 +31,12 @@ class NotificationMessageConverterAutoConfigurationTest {
         """.trimIndent()
 
     @Test
-    fun `wraps a MessageConverter bean so Notification fromBody works`() {
+    fun `wraps a MessageConverter bean so SnsNotification fromBody works`() {
         runner.withUserConfiguration(DelegateConverterConfiguration::class.java).run { context ->
             val converter = context.getBean(MessageConverter::class.java)
             converter.shouldBeInstanceOf<NotificationMessageConverter>()
 
-            val notification = converter.fromBody(envelope, Notification::class.java)
+            val notification = converter.fromBody(envelope, SnsNotification::class.java)
             notification.type shouldBe NotificationType.Notification
             notification.messageId shouldBe "msg-1"
             notification.message shouldBe "hello"

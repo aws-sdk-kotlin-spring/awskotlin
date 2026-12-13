@@ -3,8 +3,6 @@ package io.github.awskotlin.sqs
 import aws.sdk.kotlin.services.sqs.SqsClient
 import aws.sdk.kotlin.services.sqs.deleteQueue
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
-import io.github.awskotlin.model.KotlinxMessageConverter
-import io.github.awskotlin.model.MessageConverter
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
 /**

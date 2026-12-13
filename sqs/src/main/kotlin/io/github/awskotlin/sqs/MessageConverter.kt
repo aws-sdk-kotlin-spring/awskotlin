@@ -1,6 +1,6 @@
-package io.github.awskotlin.model
+package io.github.awskotlin.sqs
 
-/** Converts message payloads to and from message bodies. */
+/** Converts message payloads to and from SQS message bodies. */
 interface MessageConverter {
     /** Serializes [payload] into a message body. */
     fun toBody(payload: Any): String

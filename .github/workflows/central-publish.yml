@@ -57,7 +57,7 @@ jobs:
       - name: Upload Bundle to Sonatype Central Portal
         run: |
           mkdir -p bundle
-          for d in core model s3 secrets-manager sns sqs starters/s3-starter starters/secrets-manager-starter starters/sns-starter starters/sqs-starter; do
+          for d in core s3 secrets-manager sns sqs starters/s3-starter starters/secrets-manager-starter starters/sns-starter starters/sqs-starter; do
             cp -r "$d/build/staging-deploy/." bundle/
           done
           (cd bundle && zip -qr ../bundle.zip .)

@@ -25,7 +25,6 @@ import aws.sdk.kotlin.services.sqs.model.ReceiveMessageRequest
 import aws.sdk.kotlin.services.sqs.model.ReceiveMessageResponse
 import aws.sdk.kotlin.services.sqs.model.SendMessageRequest
 import aws.sdk.kotlin.services.sqs.model.SendMessageResponse
-import io.github.awskotlin.model.Header
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -37,7 +36,6 @@ import io.mockk.slot
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.Serializable
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
@@ -135,7 +133,11 @@ class SqsTemplateTest {
         coEvery { client.sendMessage(capture(request)) } returns SendMessageResponse { }
         val attributes =
             mapOf(
-                "trace" to Header(dataType = "String", stringValue = "t-1")
+                "trace" to
+                    MessageAttributeValue {
+                        dataType = "String"
+                        stringValue = "t-1"
+                    }
             )
 
         template.queue(queueName).send("hello") {
@@ -146,7 +148,7 @@ class SqsTemplateTest {
 
         request.captured.messageGroupId shouldBe "g-1"
         request.captured.messageDeduplicationId shouldBe "d-1"
-        request.captured.messageAttributes shouldBe attributes.toSqsAttributes()
+        request.captured.messageAttributes shouldBe attributes
     }
 
     @Test
@@ -231,7 +233,7 @@ class SqsTemplateTest {
                 receiptHandle = "rh-1",
                 body = orderJson,
                 attributes = mapOf("SentTimestamp" to "1700000000000"),
-                messageAttributes = message.messageAttributes!!.toHeaders()
+                messageAttributes = message.messageAttributes!!
             )
         deleteRequest.captured.queueUrl shouldBe queueUrl
         deleteRequest.captured.receiptHandle shouldBe "rh-1"
@@ -652,6 +654,3 @@ class SqsTemplateTest {
         thrown.cause shouldBe failure
     }
 }
-
-@Serializable
-data class Order(val id: String, val quantity: Int)

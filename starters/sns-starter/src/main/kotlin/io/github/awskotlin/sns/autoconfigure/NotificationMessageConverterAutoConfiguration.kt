@@ -1,7 +1,7 @@
 package io.github.awskotlin.sns.autoconfigure
 
-import io.github.awskotlin.model.MessageConverter
 import io.github.awskotlin.sns.NotificationMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass

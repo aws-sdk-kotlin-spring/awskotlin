@@ -1,4 +1,4 @@
-package io.github.awskotlin.model
+package io.github.awskotlin.sqs
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -36,25 +36,28 @@ class JacksonMessageConverterTest {
     }
 
     @Test
-    fun `serialization failure throws MessageConversionException`() {
+    fun `serialization failure throws SqsClientException CONVERSION`() {
         val cyclic = mutableListOf<Any>()
         cyclic.add(cyclic)
-        val thrown = shouldThrow<MessageConversionException> { converter.toBody(cyclic) }
+        val thrown = shouldThrow<SqsClientException> { converter.toBody(cyclic) }
+        thrown.code shouldBe SqsClientException.Code.CONVERSION
         thrown.cause.shouldBeInstanceOf<JacksonException>()
     }
 
     @Test
-    fun `deserialization failure throws MessageConversionException`() {
-        val thrown = shouldThrow<MessageConversionException> {
+    fun `deserialization failure throws SqsClientException CONVERSION`() {
+        val thrown = shouldThrow<SqsClientException> {
             converter.fromBody("{not json", JacksonOrder::class.java)
         }
+        thrown.code shouldBe SqsClientException.Code.CONVERSION
         thrown.cause.shouldBeInstanceOf<JacksonException>()
     }
 
     @Test
-    fun `null JSON body throws MessageConversionException`() {
-        shouldThrow<MessageConversionException> {
+    fun `null JSON body throws SqsClientException CONVERSION`() {
+        val thrown = shouldThrow<SqsClientException> {
             converter.fromBody("null", JacksonOrder::class.java)
         }
+        thrown.code shouldBe SqsClientException.Code.CONVERSION
     }
 }

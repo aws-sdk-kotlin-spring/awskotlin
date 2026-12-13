@@ -2,8 +2,8 @@ package io.github.awskotlin.sqs.autoconfigure
 
 import aws.sdk.kotlin.services.sqs.SqsClient
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.model.JacksonMessageConverter
-import io.github.awskotlin.model.MessageConverter
+import io.github.awskotlin.sqs.JacksonMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass

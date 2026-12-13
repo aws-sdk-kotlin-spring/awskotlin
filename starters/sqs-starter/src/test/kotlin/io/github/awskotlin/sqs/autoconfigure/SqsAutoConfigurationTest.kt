@@ -3,9 +3,9 @@ package io.github.awskotlin.sqs.autoconfigure
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.sqs.SqsClient
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.model.JacksonMessageConverter
-import io.github.awskotlin.model.KotlinxMessageConverter
-import io.github.awskotlin.model.MessageConverter
+import io.github.awskotlin.sqs.JacksonMessageConverter
+import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
 import io.github.awskotlin.sqs.QueueResolver
 import io.github.awskotlin.sqs.SqsTemplate
 import io.github.awskotlin.sqs.listener.ListenerAnnotationRegistrar

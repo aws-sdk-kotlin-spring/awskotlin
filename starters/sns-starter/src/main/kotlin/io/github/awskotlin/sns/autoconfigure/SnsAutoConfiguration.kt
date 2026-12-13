@@ -5,8 +5,6 @@ import aws.smithy.kotlin.runtime.auth.awscredentials.CredentialsProvider
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.core.AwsKotlinProperties
 import io.github.awskotlin.core.autoconfigure.AwsKotlinAutoConfiguration
-import io.github.awskotlin.model.KotlinxMessageConverter
-import io.github.awskotlin.model.MessageConverter
 import io.github.awskotlin.sns.SnsTemplate
 import io.github.awskotlin.sns.TopicResolver
 import org.springframework.beans.factory.ObjectProvider
@@ -59,9 +57,5 @@ class SnsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun snsTemplate(
-        client: SnsClient,
-        topicResolver: TopicResolver,
-        converter: ObjectProvider<MessageConverter>
-    ): SnsTemplate = SnsTemplate(client, topicResolver, converter.getIfAvailable { KotlinxMessageConverter() })
+    fun snsTemplate(client: SnsClient, topicResolver: TopicResolver): SnsTemplate = SnsTemplate(client, topicResolver)
 }

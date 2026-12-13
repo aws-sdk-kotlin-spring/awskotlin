@@ -1,4 +1,4 @@
-package io.github.awskotlin.model
+package io.github.awskotlin.sqs
 
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.DeserializationFeature
@@ -12,8 +12,8 @@ import tools.jackson.module.kotlin.kotlinModule
  * serialized/deserialized as JSON. The no-arg constructor builds a default [JsonMapper]
  * with the Kotlin module and unknown properties ignored; prefer
  * [JacksonMessageConverter] `(mapper)` in Spring so `spring.jackson.*` customizations
- * apply. Conversion failures are wrapped in [MessageConversionException] and the Jackson
- * error is preserved as the cause.
+ * apply. Conversion failures are wrapped in [SqsClientException] with
+ * [SqsClientException.Code.CONVERSION] and the Jackson error preserved as the cause.
  */
 class JacksonMessageConverter(private val mapper: JsonMapper = defaultMapper()) : MessageConverter {
     override fun toBody(payload: Any): String {
@@ -21,7 +21,8 @@ class JacksonMessageConverter(private val mapper: JsonMapper = defaultMapper()) 
         return try {
             mapper.writeValueAsString(payload)
         } catch (e: JacksonException) {
-            throw MessageConversionException(
+            throw SqsClientException(
+                SqsClientException.Code.CONVERSION,
                 "Failed to serialize payload of type ${payload.javaClass.name} to a message body",
                 e
             )
@@ -35,13 +36,15 @@ class JacksonMessageConverter(private val mapper: JsonMapper = defaultMapper()) 
         }
         return try {
             mapper.readValue(body, targetType)
-                ?: throw MessageConversionException(
+                ?: throw SqsClientException(
+                    SqsClientException.Code.CONVERSION,
                     "Message body converted to null for type ${targetType.name}"
                 )
-        } catch (e: MessageConversionException) {
+        } catch (e: SqsClientException) {
             throw e
         } catch (e: JacksonException) {
-            throw MessageConversionException(
+            throw SqsClientException(
+                SqsClientException.Code.CONVERSION,
                 "Failed to deserialize message body to ${targetType.name}",
                 e
             )

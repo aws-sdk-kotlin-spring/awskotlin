@@ -1,11 +1,9 @@
 package io.github.awskotlin.sqs
 
 import aws.sdk.kotlin.services.sqs.SqsClient
+import aws.sdk.kotlin.services.sqs.model.MessageAttributeValue
 import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.sendMessage
-import io.github.awskotlin.model.Header
-import io.github.awskotlin.model.MessageConversionException
-import io.github.awskotlin.model.MessageConverter
 import kotlin.time.Duration
 import aws.sdk.kotlin.services.sqs.model.SqsException as SdkSqsException
 
@@ -23,12 +21,12 @@ class SendSpec internal constructor(
     private val payload: Any,
     private val delay: Duration?
 ) {
-    private var messageAttributes: Map<String, Header>? = null
+    private var messageAttributes: Map<String, MessageAttributeValue>? = null
     private var messageGroupId: String? = null
     private var messageDeduplicationId: String? = null
 
     /** Sets custom message attributes sent alongside the payload. */
-    fun messageAttributes(messageAttributes: Map<String, Header>) {
+    fun messageAttributes(messageAttributes: Map<String, MessageAttributeValue>) {
         this.messageAttributes = messageAttributes
     }
 
@@ -52,21 +50,13 @@ class SendSpec internal constructor(
             )
         }
         val queueUrl = queueResolver.resolve(queueNameOrUrl)
-        val body = try {
-            converter.toBody(payload)
-        } catch (e: MessageConversionException) {
-            throw SqsClientException(
-                SqsClientException.Code.CONVERSION,
-                e.message ?: "Failed to serialize payload of type ${payload.javaClass.name} to a message body",
-                e
-            )
-        }
+        val body = converter.toBody(payload)
         val response = try {
             client.sendMessage {
                 this.queueUrl = queueUrl
                 messageBody = body
                 this.delaySeconds = delaySeconds?.toInt()
-                messageAttributes = this@SendSpec.messageAttributes?.toSqsAttributes()
+                messageAttributes = this@SendSpec.messageAttributes
                 messageGroupId = this@SendSpec.messageGroupId
                 messageDeduplicationId = this@SendSpec.messageDeduplicationId
             }

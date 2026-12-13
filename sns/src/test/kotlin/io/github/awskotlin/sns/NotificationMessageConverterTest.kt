@@ -1,8 +1,7 @@
 package io.github.awskotlin.sns
 
-import io.github.awskotlin.model.Header
-import io.github.awskotlin.model.KotlinxMessageConverter
-import io.github.awskotlin.model.MessageConverter
+import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
 import io.github.awskotlin.sqs.SqsClientException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
@@ -149,8 +148,8 @@ class NotificationMessageConverterTest {
         notification.sequenceNumber shouldBe "100"
         notification.messageAttributes shouldBe
             mapOf(
-                "eventType" to Header(dataType = "String", stringValue = "order.created"),
-                "count" to Header(dataType = "Number", stringValue = "3")
+                "eventType" to NotificationMessageAttribute("String", "order.created"),
+                "count" to NotificationMessageAttribute("Number", "3")
             )
     }
 
@@ -167,22 +166,6 @@ class NotificationMessageConverterTest {
             """.trimIndent()
 
         val order = parse(body).decodeMessage<OrderPayload>()
-        order.orderId shouldBe 7
-    }
-
-    @Test
-    fun `decodeMessage with a converter uses that converter`() {
-        val body =
-            """
-            {
-              "Type": "Notification",
-              "MessageId": "msg-json",
-              "TopicArn": "$topicArn",
-              "Message": "{\"orderId\":7}"
-            }
-            """.trimIndent()
-
-        val order = parse(body).decodeMessage<OrderPayload>(KotlinxMessageConverter())
         order.orderId shouldBe 7
     }
 

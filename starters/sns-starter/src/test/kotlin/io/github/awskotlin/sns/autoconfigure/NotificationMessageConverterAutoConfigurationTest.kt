@@ -1,10 +1,10 @@
 package io.github.awskotlin.sns.autoconfigure
 
-import io.github.awskotlin.model.KotlinxMessageConverter
-import io.github.awskotlin.model.MessageConverter
 import io.github.awskotlin.sns.Notification
 import io.github.awskotlin.sns.NotificationMessageConverter
 import io.github.awskotlin.sns.NotificationType
+import io.github.awskotlin.sqs.KotlinxMessageConverter
+import io.github.awskotlin.sqs.MessageConverter
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs

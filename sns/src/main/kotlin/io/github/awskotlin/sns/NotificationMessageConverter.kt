@@ -1,5 +1,6 @@
 package io.github.awskotlin.sns
 
+import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import io.github.awskotlin.sqs.MessageConverter
 import io.github.awskotlin.sqs.SqsClientException
 import kotlinx.serialization.SerializationException
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.Base64
 
 /**
  * [MessageConverter] decorator that deserializes SQS bodies as [Notification]
@@ -86,7 +88,7 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
             )
         }
 
-        private fun parseMessageAttributes(root: JsonObject): Map<String, NotificationMessageAttribute> {
+        private fun parseMessageAttributes(root: JsonObject): Map<String, MessageAttributeValue> {
             val element = root["MessageAttributes"] ?: return emptyMap()
             if (element !is JsonObject) {
                 throw SnsClientException(
@@ -117,8 +119,30 @@ class NotificationMessageConverter(private val delegate: MessageConverter) : Mes
                             SnsClientException.Code.PARSE,
                             "SNS notification MessageAttributes['$name'] is missing string field 'Value'"
                         )
-                NotificationMessageAttribute(type = type, value = attrValue)
+                toMessageAttribute(name, type, attrValue)
             }
+        }
+
+        private fun toMessageAttribute(name: String, type: String, value: String): MessageAttributeValue {
+            val binary = type == "Binary" || type.startsWith("Binary.")
+            return MessageAttributeValue {
+                dataType = type
+                if (binary) {
+                    binaryValue = decodeBinaryAttribute(name, value)
+                } else {
+                    stringValue = value
+                }
+            }
+        }
+
+        private fun decodeBinaryAttribute(name: String, value: String): ByteArray = try {
+            Base64.getDecoder().decode(value)
+        } catch (e: IllegalArgumentException) {
+            throw SnsClientException(
+                SnsClientException.Code.PARSE,
+                "SNS notification MessageAttributes['$name'] has a Binary Value that is not valid Base64",
+                e
+            )
         }
 
         private fun requiredText(root: JsonObject, field: String): String {

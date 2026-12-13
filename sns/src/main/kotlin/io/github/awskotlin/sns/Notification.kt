@@ -1,5 +1,6 @@
 package io.github.awskotlin.sns
 
+import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -16,6 +17,9 @@ import kotlinx.serialization.serializer
  *
  * Decode a JSON [message] body with [decodeMessage] when the published payload is structured.
  *
+ * Envelope `MessageAttributes` are SNS [MessageAttributeValue]s. `Type` becomes `dataType` and
+ * `Value` becomes `stringValue`. A `Binary` type stores the Base64 `Value` in `binaryValue`.
+ *
  * @property type the envelope `Type`.
  * @property messageId unique identifier of the notification.
  * @property topicArn ARN of the topic the message was published to.
@@ -28,7 +32,7 @@ import kotlinx.serialization.serializer
  * @property unsubscribeUrl URL for unsubscribing the endpoint.
  * @property token confirmation token present on subscription/unsubscribe confirmation messages.
  * @property sequenceNumber FIFO sequence number when present on the envelope.
- * @property messageAttributes SNS message attributes from the envelope (empty when absent).
+ * @property messageAttributes SNS [MessageAttributeValue]s from the envelope (empty when absent).
  */
 data class Notification(
     val type: NotificationType,
@@ -43,7 +47,7 @@ data class Notification(
     val unsubscribeUrl: String? = null,
     val token: String? = null,
     val sequenceNumber: String? = null,
-    val messageAttributes: Map<String, NotificationMessageAttribute> = emptyMap()
+    val messageAttributes: Map<String, MessageAttributeValue> = emptyMap()
 ) {
     /**
      * Deserializes [message] as JSON of type [T] using [json].

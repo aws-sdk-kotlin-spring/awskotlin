@@ -1,5 +1,6 @@
 package io.github.awskotlin.sns
 
+import aws.sdk.kotlin.services.sns.model.MessageAttributeValue
 import io.github.awskotlin.sqs.KotlinxMessageConverter
 import io.github.awskotlin.sqs.MessageConverter
 import io.github.awskotlin.sqs.SqsClientException
@@ -138,7 +139,8 @@ class NotificationMessageConverterTest {
               "SequenceNumber": "100",
               "MessageAttributes": {
                 "eventType": {"Type": "String", "Value": "order.created"},
-                "count": {"Type": "Number", "Value": "3"}
+                "count": {"Type": "Number", "Value": "3"},
+                "blob": {"Type": "Binary", "Value": "aGk="}
               }
             }
             """.trimIndent()
@@ -148,8 +150,21 @@ class NotificationMessageConverterTest {
         notification.sequenceNumber shouldBe "100"
         notification.messageAttributes shouldBe
             mapOf(
-                "eventType" to NotificationMessageAttribute("String", "order.created"),
-                "count" to NotificationMessageAttribute("Number", "3")
+                "eventType" to
+                    MessageAttributeValue {
+                        dataType = "String"
+                        stringValue = "order.created"
+                    },
+                "count" to
+                    MessageAttributeValue {
+                        dataType = "Number"
+                        stringValue = "3"
+                    },
+                "blob" to
+                    MessageAttributeValue {
+                        dataType = "Binary"
+                        binaryValue = "hi".encodeToByteArray()
+                    }
             )
     }
 

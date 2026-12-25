@@ -1,6 +1,6 @@
 [versions]
 java = "21"
-springboot = "4.2.0"
+springboot = "4.2.1"
 springDependencyManagement = "1.1.7"
 kotlin = "2.5.0"
 kotlinCoroutines = "1.11.0"

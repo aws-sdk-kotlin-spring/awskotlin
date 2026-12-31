@@ -23,6 +23,9 @@ import aws.sdk.kotlin.services.sqs.model.QueueDoesNotExist
 import aws.sdk.kotlin.services.sqs.model.ReceiptHandleIsInvalid
 import aws.sdk.kotlin.services.sqs.model.ReceiveMessageRequest
 import aws.sdk.kotlin.services.sqs.model.ReceiveMessageResponse
+import aws.sdk.kotlin.services.sqs.model.SendMessageBatchRequest
+import aws.sdk.kotlin.services.sqs.model.SendMessageBatchResponse
+import aws.sdk.kotlin.services.sqs.model.SendMessageBatchResultEntry
 import aws.sdk.kotlin.services.sqs.model.SendMessageRequest
 import aws.sdk.kotlin.services.sqs.model.SendMessageResponse
 import io.kotest.assertions.throwables.shouldThrow
@@ -174,6 +177,149 @@ class SqsTemplateTest {
         coEvery { client.sendMessage(any<SendMessageRequest>()) } throws failure
 
         val thrown = shouldThrow<SqsClientException> { template.queue(queueName).send("hello") }
+        thrown.code shouldBe SqsClientException.Code.NOT_FOUND
+        thrown.cause shouldBe failure
+    }
+
+    @Test
+    fun `message sendBatch serializes payloads and builds batch entries`() = runTest {
+        stubQueueUrl()
+        val request = slot<SendMessageBatchRequest>()
+        coEvery { client.sendMessageBatch(capture(request)) } returns
+            SendMessageBatchResponse {
+                successful =
+                    listOf(
+                        SendMessageBatchResultEntry {
+                            id = "1"
+                            messageId = "sent-1"
+                            md5OfMessageBody = "md5-1"
+                        },
+                        SendMessageBatchResultEntry {
+                            id = "2"
+                            messageId = "sent-2"
+                            md5OfMessageBody = "md5-2"
+                        }
+                    )
+                failed = emptyList()
+            }
+
+        val result = template.queue(queueName).sendBatch(listOf(Order("o-1", 2), "plain text"))
+
+        result shouldBe
+            listOf(
+                SendResult(messageId = "sent-1", sequenceNumber = null),
+                SendResult(messageId = "sent-2", sequenceNumber = null)
+            )
+        request.captured.queueUrl shouldBe queueUrl
+        request.captured.entries?.map { it.id } shouldBe listOf("1", "2")
+        request.captured.entries?.map { it.messageBody } shouldBe listOf(orderJson, "plain text")
+        request.captured.entries?.forEach { it.delaySeconds.shouldBeNull() }
+    }
+
+    @Test
+    fun `message sendBatch sets delay, group, deduplication id and attributes on every entry`() = runTest {
+        stubQueueUrl()
+        val request = slot<SendMessageBatchRequest>()
+        coEvery { client.sendMessageBatch(capture(request)) } returns
+            SendMessageBatchResponse {
+                successful =
+                    listOf(
+                        SendMessageBatchResultEntry {
+                            id = "1"
+                            messageId = "sent-1"
+                            sequenceNumber = "10"
+                            md5OfMessageBody = "md5-1"
+                        }
+                    )
+                failed = emptyList()
+            }
+        val attributes =
+            mapOf(
+                "trace" to
+                    MessageAttributeValue {
+                        dataType = "String"
+                        stringValue = "t-1"
+                    }
+            )
+
+        val result =
+            template.queue(queueName).sendBatch(listOf("hello"), 5.seconds) {
+                messageGroupId("g-1")
+                messageDeduplicationId("d-1")
+                messageAttributes(attributes)
+            }
+
+        result shouldBe listOf(SendResult(messageId = "sent-1", sequenceNumber = "10"))
+        val entry = request.captured.entries!!.single()
+        entry.delaySeconds shouldBe 5
+        entry.messageGroupId shouldBe "g-1"
+        entry.messageDeduplicationId shouldBe "d-1"
+        entry.messageAttributes shouldBe attributes
+    }
+
+    @Test
+    fun `message sendBatch of no payloads makes no SDK call`() = runTest {
+        template.queue(queueName).sendBatch(emptyList()) shouldBe emptyList()
+
+        coVerify(exactly = 0) { client.sendMessageBatch(any<SendMessageBatchRequest>()) }
+        coVerify(exactly = 0) { client.getQueueUrl(any<GetQueueUrlRequest>()) }
+    }
+
+    @Test
+    fun `message sendBatch rejects more than 10 payloads without SDK send call`() = runTest {
+        shouldThrow<SqsClientException> {
+            template.queue(queueName).sendBatch((1..11).map { "m-$it" })
+        }.code shouldBe SqsClientException.Code.VALIDATION
+        coVerify(exactly = 0) { client.sendMessageBatch(any<SendMessageBatchRequest>()) }
+    }
+
+    @Test
+    fun `message sendBatch rejects delay above 900 seconds without SDK send call`() = runTest {
+        shouldThrow<SqsClientException> {
+            template.queue(queueName).sendBatch(listOf("hello"), 901.seconds)
+        }.code shouldBe SqsClientException.Code.VALIDATION
+        coVerify(exactly = 0) { client.sendMessageBatch(any<SendMessageBatchRequest>()) }
+    }
+
+    @Test
+    fun `message sendBatch throws naming the failed entries`() = runTest {
+        stubQueueUrl()
+        coEvery { client.sendMessageBatch(any<SendMessageBatchRequest>()) } returns
+            SendMessageBatchResponse {
+                successful =
+                    listOf(
+                        SendMessageBatchResultEntry {
+                            id = "1"
+                            messageId = "sent-1"
+                            md5OfMessageBody = "md5-1"
+                        }
+                    )
+                failed =
+                    listOf(
+                        BatchResultErrorEntry {
+                            id = "2"
+                            code = "InvalidMessageContents"
+                            message = "bad body"
+                        }
+                    )
+            }
+
+        val thrown = shouldThrow<SqsClientException> {
+            template.queue(queueName).sendBatch(listOf("ok", "bad"))
+        }
+        thrown.code shouldBe SqsClientException.Code.OPERATION
+        thrown.message shouldBe "Failed to send 1 message(s) on $queueName: bad body"
+    }
+
+    @Test
+    fun `message sendBatch maps QueueDoesNotExist from sendMessageBatch with cause`() = runTest {
+        stubQueueUrl()
+        val failure = QueueDoesNotExist { message = "queue vanished" }
+        coEvery { client.sendMessageBatch(any<SendMessageBatchRequest>()) } throws failure
+
+        val thrown = shouldThrow<SqsClientException> {
+            template.queue(queueName).sendBatch(listOf("hello"))
+        }
         thrown.code shouldBe SqsClientException.Code.NOT_FOUND
         thrown.cause shouldBe failure
     }

@@ -43,6 +43,25 @@ class QueueOperations internal constructor(
         SendSpec(client, converter, queueResolver, queueNameOrUrl, payload, delay).apply(configure).execute()
 
     /**
+     * Sends [payloads] in a single batch request (at most 10 messages). The commonly-used
+     * [delay] is a direct parameter (0..900 seconds; invalid values throw
+     * [SqsClientException] with [SqsClientException.Code.VALIDATION]), and the remaining
+     * options are set by calling the option methods in the optional trailing [configure]
+     * lambda ([SendBatchSpec] receiver) and applied to every entry. A direct suspend
+     * terminal that returns one [SendResult] per payload, in the same order. When the SDK
+     * reports partial failures, [SqsClientException] with [SqsClientException.Code.OPERATION]
+     * is thrown naming the failed entries. An empty [payloads] list returns an empty result
+     * without calling SQS.
+     */
+    suspend fun sendBatch(
+        payloads: List<Any>,
+        delay: Duration? = null,
+        configure: SendBatchSpec.() -> Unit = {}
+    ): List<SendResult> = SendBatchSpec(client, converter, queueResolver, queueNameOrUrl, payloads, delay)
+        .apply(configure)
+        .execute()
+
+    /**
      * Returns accumulating options for receiving messages converted to [targetType].
      * No request is made until [ReceiveSpec.single] (one message, throws if empty),
      * [ReceiveSpec.singleOrNull] (one message or `null`), [ReceiveSpec.list] (a batch)
@@ -148,6 +167,7 @@ inline fun <reified T : Any> QueueOperations.receive(): ReceiveSpec<T> = receive
 
 internal const val MAX_DELAY_SECONDS = 900L
 internal const val MAX_WAIT_TIME_SECONDS = 20L
+internal const val MAX_SEND_BATCH_SIZE = 10
 
 internal suspend fun deleteSqsMessage(
     client: SqsClient,

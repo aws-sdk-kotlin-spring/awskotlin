@@ -10,7 +10,8 @@ AWS SDK for Kotlin integration with Spring Boot: fluent, coroutine-friendly temp
 - `awskotlin-s3`: `S3Template` with bucket- and object-scoped operations.
 - `awskotlin-secrets-manager`: `SecretsManagerTemplate` for secret retrieval.
 - `awskotlin-sqs`: `SqsTemplate`, `@SqsListener` annotation-driven listeners, and a kotlinx.serialization message converter.
-- `awskotlin-sns`: `SnsTemplate` and SNS notification parsing (including SNS→SQS fan-out).
+- `awskotlin-sns`: `SnsTemplate` and SNS notification parsing.
+- `awskotlin-sns-sqs-fanout`: SNS→SQS fan-out helper (`initializeFanOut`).
 - `awskotlin-{s3,secrets-manager,sqs,sns}-spring-boot-starter`: Spring Boot auto-configuration for each service.
 
 ## Usage

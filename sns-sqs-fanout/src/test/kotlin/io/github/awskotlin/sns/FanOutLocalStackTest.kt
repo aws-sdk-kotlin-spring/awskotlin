@@ -2,15 +2,11 @@ package io.github.awskotlin.sns
 
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.sns.SnsClient
-import aws.sdk.kotlin.services.sns.createTopic
 import aws.sdk.kotlin.services.sns.deleteTopic
 import aws.sdk.kotlin.services.sqs.SqsClient
-import aws.sdk.kotlin.services.sqs.createQueue
 import aws.sdk.kotlin.services.sqs.deleteQueue
-import aws.sdk.kotlin.services.sqs.getQueueAttributes
-import aws.sdk.kotlin.services.sqs.model.QueueAttributeName
+import aws.sdk.kotlin.services.sqs.getQueueUrl
 import aws.sdk.kotlin.services.sqs.receiveMessage
-import aws.sdk.kotlin.services.sqs.setQueueAttributes
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.awskotlin.sqs.KotlinxMessageConverter
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -27,7 +23,7 @@ import org.testcontainers.utility.DockerImageName
 import java.util.UUID
 
 /**
- * End-to-end SNS -> SQS fan-out against LocalStack: [SubscribeSpec.rawMessageDelivery],
+ * End-to-end SNS -> SQS fan-out against LocalStack: [initializeFanOut],
  * publish, receive from SQS and convert the envelope with [NotificationMessageConverter].
  *
  * Skipped unless Docker is available and LOCALSTACK_AUTH_TOKEN is set
@@ -96,7 +92,6 @@ class FanOutLocalStackTest {
     fun `sqs fan-out delivers the SNS envelope to SQS`() = runBlocking<Unit> {
         val fanOut = newFanOut()
         try {
-            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn, false)
             template.topic(fanOut.topicArn).publish("hello fan-out", "greeting")
 
             val body = receiveBody(fanOut.queueUrl)
@@ -115,9 +110,8 @@ class FanOutLocalStackTest {
 
     @Test
     fun `rawMessageDelivery delivers the original body without envelope`() = runBlocking<Unit> {
-        val fanOut = newFanOut()
+        val fanOut = newFanOut(rawMessageDelivery = true)
         try {
-            template.topic(fanOut.topicArn).subscribe("sqs", fanOut.queueArn, true)
             template.topic(fanOut.topicArn).publish("raw-body")
 
             receiveBody(fanOut.queueUrl) shouldBe "raw-body"
@@ -126,38 +120,14 @@ class FanOutLocalStackTest {
         }
     }
 
-    private suspend fun newFanOut(): FanOut {
+    private suspend fun newFanOut(rawMessageDelivery: Boolean = false): FanOut {
         val suffix = UUID.randomUUID().toString().substring(0, 8)
-        val topicArn = snsClient.createTopic { name = "awskotlin-fanout-$suffix" }.topicArn.shouldNotBeNull()
-        val queueUrl =
-            sqsClient.createQueue { queueName = "awskotlin-fanout-$suffix" }.queueUrl.shouldNotBeNull()
-        val queueArn =
-            sqsClient.getQueueAttributes {
-                this.queueUrl = queueUrl
-                attributeNames = listOf(QueueAttributeName.QueueArn)
-            }.attributes.shouldNotBeNull()[QueueAttributeName.QueueArn].shouldNotBeNull()
-
-        // Real AWS (and policy-enforcing emulators) require the queue to allow the topic to send to it.
-        sqsClient.setQueueAttributes {
-            this.queueUrl = queueUrl
-            attributes = mapOf(QueueAttributeName.Policy to sendPolicy(topicArn, queueArn))
-        }
-        return FanOut(topicArn, queueUrl, queueArn)
+        val name = "awskotlin-fanout-$suffix"
+        initializeFanOut(template, sqsClient, topic = name, queue = name, rawMessageDelivery = rawMessageDelivery)
+        val topicArn = template.createTopic(name)
+        val queueUrl = sqsClient.getQueueUrl { queueName = name }.queueUrl.shouldNotBeNull()
+        return FanOut(topicArn, queueUrl)
     }
-
-    private fun sendPolicy(topicArn: String, queueArn: String): String =
-        """
-        {
-          "Version": "2012-10-17",
-          "Statement": [{
-            "Effect": "Allow",
-            "Principal": {"Service": "sns.amazonaws.com"},
-            "Action": "sqs:SendMessage",
-            "Resource": "$queueArn",
-            "Condition": {"ArnEquals": {"aws:SourceArn": "$topicArn"}}
-          }]
-        }
-        """.trimIndent()
 
     /** Long-polls the queue for up to ~60 seconds; fan-out delivery is asynchronous. */
     private suspend fun receiveBody(queueUrl: String): String {
@@ -175,7 +145,7 @@ class FanOutLocalStackTest {
         error("No SQS message received from $queueUrl within 60 seconds of SNS publish")
     }
 
-    private inner class FanOut(val topicArn: String, val queueUrl: String, val queueArn: String) {
+    private inner class FanOut(val topicArn: String, val queueUrl: String) {
         /** Best-effort cleanup so a failed assertion does not leak resources into other tests. */
         suspend fun cleanup() {
             runCatching { snsClient.deleteTopic { this.topicArn = this@FanOut.topicArn } }
